@@ -224,22 +224,24 @@ def write_status(status: dict[str, Any], path: Path) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def readme_numbers(status: dict[str, Any], entries: dict[str, dict[str, Any]]) -> str:
-    """The part of README.md between the two `numbers` marks."""
+def readme_numbers(status: dict[str, Any], tree: dict[str, tuple[dict[str, Any], tuple[str, str] | None]]) -> str:
+    """The part of README.md between the two `numbers` marks. A result counts while the entry and its
+    program are what was measured."""
     rows = []
     for system, name in (("linux", "Linux"), ("windows", "Windows"), ("macos", "macOS")):
-        made_for = {n for n, entry in entries.items() if system in entry.get("systems", SYSTEMS)}
+        made_for = {n for n, (entry, _) in tree.items() if system in entry.get("systems", SYSTEMS)}
         found = {n: systems[system] for n, versions in status["libraries"].items() if n in made_for
-                 for systems in versions.values() if system in systems}
+                 for systems in versions.values()
+                 if system in systems and systems[system]["of"] == digest(*tree[n], system)}
         failing = sorted(n for n, m in found.items() if m["result"] == "fail")
         newest = max((status["runs"][m["run"]] for m in found.values()), key=lambda run: run["date"])
         rows.append(f"| {name}, {newest[system]['compiler']} | {len(found) - len(failing)} | {len(failing)}"
                     + (f": {', '.join(failing)}" if failing else "")
-                    + f" | {len(entries) - len(made_for)} | {len(made_for) - len(found)} |")
+                    + f" | {len(tree) - len(made_for)} | {len(made_for) - len(found)} |")
     dates = sorted(run["date"][:10] for run in status["runs"].values())
     return "\n".join([
-        f"{len(entries)} libraries, measured between {dates[0]} and {dates[-1]}:", "",
-        "| System | Build and run | Fail | Not for this system | Not measured yet |", "|---|---:|---|---:|---:|", *rows])
+        f"{len(tree)} libraries, measured between {dates[0]} and {dates[-1]}:", "",
+        "| System | Build and run | Fail | Not for this system | Not tested yet |", "|---|---:|---|---:|---:|", *rows])
 
 
 def with_numbers(text: str, numbers: str) -> str:
@@ -269,8 +271,8 @@ def main(argv: list[str] | None = None) -> int:
                 kept += 1
         print(f"{run_id} ({run['date'][:10]}): {len(found)} measurements, {kept} of them the newest")
 
-    entries = {name: entry for name, (entry, _) in load_tree(REPO_ROOT).items()}
-    current = {name: str(entry["version"]) for name, entry in entries.items()}
+    tree = load_tree(REPO_ROOT)
+    current = {name: str(entry["version"]) for name, (entry, _) in tree.items()}
     status["libraries"] = {
         name: {v: systems for v, systems in versions.items() if v == current[name]}
         for name, versions in libraries.items()
@@ -279,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
     used = {m["run"] for vs in status["libraries"].values() for systems in vs.values() for m in systems.values()}
     status["runs"] = {rid: run for rid, run in status["runs"].items() if rid in used}
     write_status(status, STATUS_FILE)
-    numbers = with_numbers(README.read_text(encoding="utf-8"), readme_numbers(status, entries))
+    numbers = with_numbers(README.read_text(encoding="utf-8"), readme_numbers(status, tree))
     README.write_text(numbers, encoding="utf-8", newline="\n")
     return 0
 

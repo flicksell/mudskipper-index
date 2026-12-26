@@ -38,10 +38,10 @@ Every library has a small program in [consumers/](consumers/) that includes its 
 <!-- numbers: written by status/update.py -->
 381 libraries, measured between 2026-12-21 and 2026-12-26:
 
-| System | Build and run | Fail | Not for this system | Not measured yet |
+| System | Build and run | Fail | Not for this system | Not tested yet |
 |---|---:|---|---:|---:|
-| Linux, GNU 13.3.0 | 374 | 1: pybind11 | 6 | 0 |
-| Windows, MSVC 19.52.37032.0 | 359 | 2: pybind11, qtdeclarative | 20 | 0 |
+| Linux, GNU 13.3.0 | 372 | 1: pybind11 | 6 | 2 |
+| Windows, MSVC 19.52.37032.0 | 357 | 2: pybind11, qtdeclarative | 20 | 2 |
 | macOS, AppleClang 17.0.0 | 367 | 3: cairo, jemalloc, pybind11 | 11 | 0 |
 <!-- /numbers -->
 
