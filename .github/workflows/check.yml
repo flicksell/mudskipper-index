@@ -1,0 +1,28 @@
+name: Check
+
+# What every entry must have, without building anything. A push to main runs it through main.yml.
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Entries, notes and workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Every entry, program and note
+        run: python3 tools/check.py
+
+      - name: The tools and the workflows
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s tests
