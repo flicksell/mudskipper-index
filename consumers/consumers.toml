@@ -1,7 +1,6 @@
-# Minimal consumer snippets for the corpus libraries and the index entries.
-# Each entry provides the headers and minimal main() body used by
-# tests/corpus/run.py to check that a library compiles, links, and exits 0.
-# `timeout`, in seconds, raises the runner's per-command --timeout for a slow library.
+# The programs that prove a library links, one table each: its headers, and the body of a main()
+# that calls it and returns 0. A longer program is a file beside this one, <name>.cpp or <name>.c.
+# `timeout`, in seconds, raises the --timeout of tools/corpus.py for a slow library.
 
 [consumers.openssl]
 target = "OpenSSL::SSL"
@@ -767,7 +766,6 @@ termkey_destroy(tk);
 return 0;
 """
 
-# Index entries outside corpus/libraries.toml, and those of ranks 51 to 100.
 
 [consumers.ada]
 target = "ada::ada"
