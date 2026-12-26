@@ -1,37 +1,39 @@
 #!/usr/bin/env python3
 """Says what the workflows build, and reports what came of it.
 
-  plan.py pull-request --base <commit> --out <plan.json>
-      What the change from <commit> to HEAD builds: every entry whose settings or consumer program
-      it changes, and the entries that depend on one of those, as far as DEPENDENTS_SECONDS goes.
-      Checks the pin of each changed entry. Prints the matrix of the jobs, nothing when there is
+  plan.py change --base <commit> --out <plan.json>
+      What the change from <commit> to HEAD builds: every version whose settings, source or example
+      it changes, and the libraries that depend on one of those, as far as DEPENDENTS_SECONDS goes.
+      Checks the pin of each changed version. Prints the matrix of the jobs, nothing when there is
       nothing to build.
   plan.py corpus --libraries <names or all> --systems <names> --shards <n>
       The matrix for a selection of the index.
   plan.py report --plan <plan.json> --results <folder>
-      One table of every entry of the plan, from the results.json files under the folder. Exits 1
-      when a pin, a consumer program or a build failed.
+      One table of every version of the plan, from the results.json files under the folder. Exits 1
+      when a pin, an example or a build failed, or a version was removed.
 
-Which entries depend on which, and how long each takes, is what status/status.json measured.
+A library is named as `mud add` takes it: `fmt` for its newest version, `fmt@11.2.0` for another.
+Which depend on which, and how long each takes, is what measured/results.json holds.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
-import tomllib
 import urllib.request
 from pathlib import Path
 from typing import Any
 
 import corpus
-from check import NAME
+import library
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -45,7 +47,7 @@ SYSTEMS = {
 # Built when a change is to what builds the libraries and not to a library: one with a CMake build
 # and one without.
 SAMPLE = ("fmt", "stb")
-BUILDERS = ("MUD_REF", "tools/corpus.py", "tools/plan.py", ".github/workflows/build.yml",
+BUILDERS = ("MUD_REF", "tools/corpus.py", "tools/library.py", "tools/plan.py", ".github/workflows/build.yml",
             ".github/workflows/libraries.yml", ".github/actions/")
 
 # How long the entries that only depend on a changed one may take on each system, together. Those
@@ -53,6 +55,9 @@ BUILDERS = ("MUD_REF", "tools/corpus.py", "tools/plan.py", ".github/workflows/bu
 DEPENDENTS_SECONDS = 1800
 # A job for about this much work, and at most this many on one system.
 JOB_SECONDS, MOST_JOBS = 5400, 4
+# A change to more versions than this is one to the index as a whole: the Corpus workflow builds what
+# of it is asked for.
+MOST_CHANGED = 40
 
 
 def git(*args: str, cwd: Path = ROOT, check: bool = True) -> subprocess.CompletedProcess:
@@ -63,36 +68,34 @@ def git(*args: str, cwd: Path = ROOT, check: bool = True) -> subprocess.Complete
 # ------------------------------------------------------------ what changed
 
 
-def toml_at(commit: str, path: str) -> dict[str, Any] | None:
-    shown = git("show", f"{commit}:{path}", check=False)
-    try:
-        return tomllib.loads(shown.stdout) if shown.returncode == 0 else None
-    except tomllib.TOMLDecodeError:
-        return None
+def packages_at(commit: str) -> dict[str, tuple[Any, ...]]:
+    """What is built of each version of the index at a commit, by its name and number."""
+    archive = subprocess.run(["git", "archive", commit], cwd=ROOT, capture_output=True, check=True, timeout=600)
+    with tempfile.TemporaryDirectory() as folder, tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+        tar.extractall(folder, filter="data")
+        found = library.load_index(Path(folder))
+        return {f"{one.name}@{version.version}": (version.entry, example_of(version))
+                for one in found.values() for version in one.versions}
+
+
+def example_of(version: library.Version) -> dict[str, Any]:
+    """What an example is, but for the comments and the target that its example.toml holds."""
+    if version.example is None:
+        return {}
+    files = library.digests(version.example)
+    files.pop("example.toml", None)
+    return {**files, "": {k: v for k, v in library.example_settings(version.example).items() if k != "target"}}
 
 
 def changed(base: str, head: str = "HEAD") -> tuple[set[str], set[str], bool]:
-    """The entries whose settings or program differ, those removed, and whether what builds the
-    libraries changed."""
-    names, removed, builders = set(), set(), False
-    for path in git("diff", "--name-only", "--no-renames", base, head).stdout.splitlines():
-        folder, _, rest = path.partition("/")
-        if path.startswith(BUILDERS):
-            builders = True
-        elif folder == "registry" and rest.endswith(".toml"):
-            name = rest.removesuffix(".toml")
-            after = toml_at(head, path)
-            if after is None and git("cat-file", "-e", f"{head}:{path}", check=False).returncode:
-                removed.add(name)
-            elif after is None or after != toml_at(base, path):  # not only its comments
-                names.add(name)
-        elif path == "consumers/consumers.toml":
-            before, after = ((toml_at(c, path) or {}).get("consumers", {}) for c in (base, head))
-            names |= {n for n in before.keys() | after.keys() if before.get(n) != after.get(n)}
-        elif folder == "consumers":
-            names.add(rest.split("/")[0] if "/" in rest else rest.rsplit(".", 1)[0])
-    present = {path.stem for path in (ROOT / "registry").glob("*.toml")}
-    return {n for n in names if NAME.fullmatch(n)} & present, removed, builders
+    """The versions whose entry or example differ, and those removed, each as <name>@<version>, and
+    whether what builds the libraries changed."""
+    paths = git("diff", "--name-only", "--no-renames", base, head).stdout.splitlines()
+    builders = any(path.startswith(BUILDERS) for path in paths)
+    if not any(path.startswith("libraries/") for path in paths):
+        return set(), set(), builders
+    before, after = packages_at(base), packages_at(head)
+    return {name for name, what in after.items() if before.get(name) != what}, before.keys() - after.keys(), builders
 
 
 def named_deps(node: Any) -> set[str]:
@@ -104,12 +107,12 @@ def named_deps(node: Any) -> set[str]:
 
 
 class Measured:
-    """What status.json says of one system."""
+    """What results.json says of one system, by label."""
 
-    def __init__(self, status: dict[str, Any], entries: dict[str, dict[str, Any]], system: str) -> None:
-        self.entries = {n: e for n, e in entries.items() if system in e.get("systems", SYSTEMS)}
-        self.of = {n: versions[str(e["version"])][system] for n, e in self.entries.items()
-                   if system in (versions := status["libraries"].get(n, {})).get(str(e["version"]), {})}
+    def __init__(self, status: dict[str, Any], packages: dict[str, library.Version], system: str) -> None:
+        self.entries = {n: v.entry for n, v in packages.items() if system in v.entry.get("systems", SYSTEMS)}
+        self.of = {n: measured[system] for n, e in self.entries.items()
+                   if system in (measured := status["libraries"].get(e["name"], {}).get(e["version"], {}))}
 
     def deps(self, name: str) -> set[str]:
         return set(self.of.get(name, {}).get("deps", [])) | named_deps(self.entries.get(name, {}))
@@ -127,10 +130,10 @@ class Measured:
         return whole
 
     def dependents(self, names: set[str]) -> tuple[list[str], list[str]]:
-        """The entries that depend on one of `names` and worked when last measured: those that fit
-        into DEPENDENTS_SECONDS, quickest first, and the others."""
+        """The libraries whose newest version depends on one of `names` and worked when last measured:
+        those that fit into DEPENDENTS_SECONDS, quickest first, and the others."""
         built = set().union(*(self.with_deps(n) for n in names))
-        users = [n for n in self.entries if n not in names and self.deps(n) & names
+        users = [n for n in self.entries if n not in names and "@" not in n and self.deps(n) & names
                  and self.of.get(n, {}).get("result") == "pass"]
         chosen, left_out, spent = [], [], 0.0
         for name in sorted(users, key=lambda n: (sum(map(self.seconds, self.with_deps(n))), n)):
@@ -143,16 +146,6 @@ class Measured:
             built |= new
             chosen.append(name)
         return sorted(chosen), sorted(left_out)
-
-
-def load_entries() -> dict[str, dict[str, Any]]:
-    entries = {}
-    for path in sorted((ROOT / "registry").glob("*.toml")):
-        try:
-            entries[path.stem] = tomllib.loads(path.read_text(encoding="utf-8"))
-        except tomllib.TOMLDecodeError:
-            pass
-    return entries
 
 
 # ------------------------------------------------------------ pins
@@ -206,44 +199,53 @@ def matrix(names: dict[str, list[str]], shards: dict[str, int]) -> str:
     return json.dumps({"include": rows}) if rows else ""
 
 
-def plan_pull_request(args: argparse.Namespace) -> int:
-    names, removed, builders = changed(args.base)
-    entries = load_entries()
-    consumers = corpus.load_consumers(corpus.DEFAULT_CONSUMERS)
-    status = json.loads((ROOT / "status" / "status.json").read_text(encoding="utf-8"))
-    sample = {n for n in SAMPLE if n in entries} if builders and not names else set()
+def plan_change(args: argparse.Namespace) -> int:
+    numbered, removed, builders = changed(args.base)
+    packages = corpus.load_packages(ROOT)
+    labels = {f"{v.entry['name']}@{v.version}": label for label, v in packages.items()}
+    names = {labels[name] for name in numbered}
+    status = json.loads((ROOT / "measured" / "results.json").read_text(encoding="utf-8"))
+    whole = len(names) > MOST_CHANGED
+    if whole:
+        names, builders = set(), True
+    sample = {n for n in SAMPLE if n in packages} if builders and not names else set()
 
     rows: dict[str, dict[str, Any]] = {}
     for name in sorted(names):
-        ok, pin = check_pin(entries[name]) if name in entries else (False, "does not parse")
-        consumer = corpus.resolve_consumer_source(name, consumers, corpus.DEFAULT_CONSUMERS_DIR) is not None
-        rows[name] = {"why": "changed", "pin_ok": ok, "pin": pin, "consumer": consumer, "systems": list(SYSTEMS)}
-    buildable = {n for n in names if n in entries and rows[n]["consumer"]}
+        ok, pin = check_pin(packages[name].entry)
+        example = library.program(packages[name].example) is not None
+        rows[name] = {"why": "changed", "pin_ok": ok, "pin": pin, "example": example, "systems": list(SYSTEMS)}
+    buildable = {n for n in names if rows[n]["example"]}
+    # A library whose last version went is still what another may depend on.
+    gone = {name.partition("@")[0] for name in removed}
     wanted, shards, left_out = {}, {}, {}
     for system in SYSTEMS:
-        measured = Measured(status, entries, system)
-        chosen, left_out[system] = measured.dependents(names | removed) if names | removed else ([], [])
+        measured = Measured(status, packages, system)
+        chosen, left_out[system] = measured.dependents(names | gone) if names | gone else ([], [])
         wanted[system] = sorted(buildable | set(chosen) | sample)
         total = sum(map(measured.seconds, set().union(*(measured.with_deps(n) for n in wanted[system]))))
         shards[system] = min(MOST_JOBS, 1 + int(total // JOB_SECONDS))
         for name in [*chosen, *sorted(sample)]:
-            used = sorted(measured.deps(name) & (names | removed))
+            used = sorted(measured.deps(name) & (names | gone))
             row = rows.setdefault(name, {"why": f"uses {', '.join(used)}" if used else "sample", "systems": []})
             row["systems"].append(system)
-    planned = {"entries": rows, "left_out": {s: found for s, found in left_out.items() if found}}
+    planned = {"entries": rows, "removed": sorted(removed), "whole": len(numbered) if whole else 0,
+               "left_out": {s: found for s, found in left_out.items() if found}}
     Path(args.out).write_text(json.dumps(planned, indent=2) + "\n", encoding="utf-8")
     print(matrix(wanted, shards))
     return 0
 
 
 def plan_corpus(args: argparse.Namespace) -> int:
-    entries = load_entries()
-    given = args.libraries.strip()
-    names = sorted(entries) if given == "all" else sorted({n.strip() for n in given.split(",") if n.strip()})
+    packages = corpus.load_packages(ROOT)
     systems = [s.strip() for s in args.systems.split(",") if s.strip()]
-    unknown = [n for n in names if n not in entries] + [s for s in systems if s not in SYSTEMS]
-    if unknown or not names or not systems:
-        sys.exit(f"error: no library or no system by this name: {', '.join(unknown) or '(none given)'}")
+    unknown = [s for s in systems if s not in SYSTEMS]
+    if unknown or not systems:
+        sys.exit(f"error: no system by this name: {', '.join(unknown) or '(none given)'}")
+    try:
+        names = [one["name"] for one in corpus.select_libraries(packages, [args.libraries], args.libraries.strip() == "all")]
+    except corpus.RunnerError as error:
+        sys.exit(f"error: {error}")
     print(matrix({s: names for s in systems}, {s: args.shards for s in systems}))
     return 0
 
@@ -270,7 +272,7 @@ def report(args: argparse.Namespace) -> int:
             results[system][record["name"]] = record
 
     ok = True
-    lines = ["| Entry | Why | Source | " + " | ".join(s["label"] for s in SYSTEMS.values()) + " |",
+    lines = ["| Library | Why | Source | " + " | ".join(s["label"] for s in SYSTEMS.values()) + " |",
              "|---|---|---|" + "---|" * len(SYSTEMS)]
     for name, row in planned["entries"].items():
         source = "-"
@@ -282,8 +284,8 @@ def report(args: argparse.Namespace) -> int:
         for system in SYSTEMS:
             if system not in row["systems"]:
                 cells.append("-")
-            elif row.get("consumer") is False:
-                cells.append("**no program in consumers/**")
+            elif row.get("example") is False:
+                cells.append("**no example**")
                 ok = False
             else:
                 text, good = result_cell(results[system].get(name))
@@ -292,9 +294,16 @@ def report(args: argparse.Namespace) -> int:
         lines.append(f"| {name} | {row['why']} | {source} | " + " | ".join(cells) + " |")
     if not planned["entries"]:
         lines = ["This change builds no library."]
+    if planned["whole"]:
+        lines += ["", f"This changes {planned['whole']} versions, too many to build here: a sample is. The Corpus workflow "
+                  "builds the others."]
+    if planned["removed"]:
+        ok = False
+        lines += ["", f"**Removed**: {', '.join(planned['removed'])}. A project may have pinned it: a version that should "
+                  "not be used any more stays, with `withdrawn = \"<why>\"` in its source.toml."]
     for system, names in planned["left_out"].items():
-        lines += ["", f"Not built on {SYSTEMS[system]['label']}, to keep this short: {', '.join(names)}. They use a "
-                  "changed entry too; the Corpus workflow builds them."]
+        lines += ["", f"Not built on {SYSTEMS[system]['label']}, to keep this short: {', '.join(names)}. They use "
+                  "something that changed too; the Corpus workflow builds them."]
     print("\n".join(lines))
     return 0 if ok else 1
 
@@ -302,10 +311,10 @@ def report(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(required=True)
-    one = commands.add_parser("pull-request")
+    one = commands.add_parser("change")
     one.add_argument("--base", required=True)
     one.add_argument("--out", required=True)
-    one.set_defaults(run=plan_pull_request)
+    one.set_defaults(run=plan_change)
     one = commands.add_parser("corpus")
     one.add_argument("--libraries", required=True)
     one.add_argument("--systems", required=True)

@@ -1,1 +1,2 @@
+target = "Qt6::SerialPort"
 timeout = 7200

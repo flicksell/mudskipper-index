@@ -1,1 +1,2 @@
+target = "Qt6::Multimedia"
 timeout = 7200

@@ -7,6 +7,7 @@ version are what the files say; the name of a folder means nothing here.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -36,6 +37,7 @@ class Version:
     withdrawn: str = ""
     notes: str = ""  # the library's, then the version's
     example: Path | None = None  # the version's, else the library's
+    main: tuple[str, str] | None = None  # `program` of the example, for a reader that keeps it
 
     @property
     def prerelease(self) -> bool:
@@ -55,6 +57,10 @@ class Library:
         """What `mud add` takes: neither withdrawn nor a pre-release, when there is one."""
         usable = [v for v in self.versions if not v.withdrawn and not v.prerelease]
         return (usable or self.versions)[-1]
+
+    def label(self, version: Version) -> str:
+        """What a command line calls a version: the name alone for the newest."""
+        return self.name if version is self.newest else f"{self.name}@{version.version}"
 
     def find(self, version: str) -> Version | None:
         return next((v for v in self.versions if version_key(v.version) == version_key(version)), None)
@@ -160,6 +166,18 @@ def program(example: Path | None) -> tuple[str, str] | None:
 
 
 def example_settings(example: Path | None) -> dict[str, Any]:
-    """`deps` and `timeout` of an example, from its example.toml."""
+    """What an example's example.toml says: `deps`, more libraries it needs; `timeout`, the seconds
+    a command may take when the library is slow to build; `target`, what a program links, where
+    neither the recipe nor a measurement says it."""
     file = example / "example.toml" if example else None
     return read_toml(file) if file and file.is_file() else {}
+
+
+def digest(entry: dict[str, Any], main: tuple[str, str] | None, system: str) -> str:
+    """Identifies what a measurement on one system is of: the version's source and settings,
+    without what it says for the other systems, and the main file of its example."""
+    others = set(SYSTEMS) - {system}
+    kept = {k: v for k, v in entry.items() if k not in others | {"repositories", "systems", "tag"}}
+    if isinstance(kept.get("sources"), dict):
+        kept["sources"] = {k: v for k, v in kept["sources"].items() if k not in others}
+    return hashlib.sha256(json.dumps([kept, main], sort_keys=True).encode()).hexdigest()[:12]

@@ -1,5 +1,6 @@
 """What tools/check.py refuses, and what tools/plan.py finds to build in a change."""
 
+import argparse
 import json
 import shutil
 import subprocess
@@ -13,10 +14,13 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
 import check  # noqa: E402
+import corpus  # noqa: E402
+import library  # noqa: E402
 import plan  # noqa: E402
 
-ENTRY = 'name = "{0}"\nversion = "1.2.3"\ngit = "https://example.org/{0}"\nrev = "{1}"\n'
-NOTE = "---\ndescription: A library\nlicence: MIT\ncategories: Math, Web\n---\n"
+COMMON = 'name = "{0}"\ndescription = "A library"\nlicence = "MIT"\ncategories = ["Math", "Web"]\ngit = "https://example.org/{0}"\n'
+SOURCE = 'version = "{0}"\nrev = "{1}"\n'
+ZEROS, ONES = "0" * 40, "1" * 40
 
 
 class Tree(unittest.TestCase):
@@ -26,15 +30,61 @@ class Tree(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
         for name in "abc":
-            self.write(f"registry/{name}.toml", ENTRY.format(name, "0" * 40))
-            self.write(f"notes/{name}.md", NOTE)
-        self.write("consumers/a.cpp", "int main() {}\n")
-        self.write("consumers/consumers.toml", '[consumers.b]\nincludes = ["<b.h>"]\n[consumers.c]\nincludes = ["<c.h>"]\n')
-        self.write("registry/installs.txt", "# header\na 1.2.3 include=a.h\n")
+            self.write(f"libraries/{name}/library.toml", COMMON.format(name))
+            self.write(f"libraries/{name}/versions/1.2.3/source.toml", SOURCE.format("1.2.3", ZEROS))
+            self.write(f"libraries/{name}/example/main.cpp", "int main() {}\n")
 
     def write(self, path, text):
         (self.root / path).parent.mkdir(parents=True, exist_ok=True)
         (self.root / path).write_text(text, encoding="utf-8")
+
+    def remove(self, path):
+        shutil.rmtree(self.root / path)
+
+
+class Library(Tree):
+    def test_a_version_is_laid_over_the_library(self):
+        common = {"git": "u", "options": {"A": 1, "B": 2}, "targets": ["a", "b"], "windows": {"options": {"C": 1}},
+                  "vendor": {"x": {"git": "v", "rev": "r"}}}
+        self.assertEqual(library.merge(common, {
+            "version": "1", "options": {"A": {"unset": True}, "D": 4}, "targets": ["a"],
+            "windows": {"options": {"C": {"unset": True}, "B": {"unset": True}}},
+            "vendor": {"x": {"url": "w", "sha256": "h"}}}), {
+                "git": "u", "version": "1", "options": {"B": 2, "D": 4}, "targets": ["a"],
+                "windows": {"options": {"C": {"unset": True}, "B": {"unset": True}}},
+                "vendor": {"x": {"url": "w", "sha256": "h"}}})
+        self.assertEqual(library.merge({"git": "u"}, {"url": "w", "sha256": "h"}), {"url": "w", "sha256": "h"})
+        for own in ({"find": {"unset": True}}, {"options": {"Z": {"unset": True}}}, {"new": {"a": {"unset": True}}}):
+            with self.assertRaisesRegex(ValueError, "nothing to unset"):
+                library.merge(common, own)
+
+    def test_the_order_of_versions(self):
+        given = ["1.3", "1.10", "1.3a", "2.0-rc10", "2.0-rc2", "2.0-1", "2.0", "20190702", "1.3.0.1"]
+        self.assertEqual(sorted(given, key=library.version_key),
+                         ["1.3", "1.3a", "1.3.0.1", "1.10", "2.0-1", "2.0-rc2", "2.0-rc10", "2.0", "20190702"])
+        self.assertEqual(library.version_key("1.3"), library.version_key("1.3.0"))
+        for bad in ("v1", "1.2.3.4.5", "1.0rc1", "1.0-", "1-a..b", ""):
+            with self.assertRaises(ValueError):
+                library.version_key(bad)
+
+    def test_a_library_with_versions(self):
+        self.write("libraries/a/versions/2.0/source.toml", SOURCE.format("2.0", ONES) + 'licence = "Zlib"\n')
+        self.write("libraries/a/versions/3.0/source.toml", SOURCE.format("3.0", ONES) + 'withdrawn = "broken"\n')
+        self.write("libraries/a/versions/4.0-rc1/source.toml", SOURCE.format("4.0-rc1", ONES))
+        self.write("libraries/a/notes.md", "Common.\n")
+        self.write("libraries/a/versions/2.0/notes.md", "Of 2.0.\n")
+        self.write("libraries/a/versions/2.0/example/main.c", "int main(void) { return 0; }\n")
+        self.write("libraries/a/versions/2.0/patches/a.patch", "x")
+        a = library.load_index(self.root)["a"]
+        self.assertEqual([v.version for v in a.versions], ["1.2.3", "2.0", "3.0", "4.0-rc1"])
+        self.assertEqual((a.newest.version, a.newest.about["licence"]), ("2.0", "Zlib"))
+        self.assertEqual(a.newest.notes, "Common.\n\nOf 2.0.")
+        self.assertEqual(library.program(a.newest.example), ("src/main.c", "int main(void) { return 0; }\n"))
+        self.assertEqual(list(a.newest.entry["patches"]), ["a.patch"])
+        self.assertNotIn("licence", a.newest.entry)
+        self.assertEqual(library.program(a.find("1.2.3").example)[0], "src/main.cpp")
+        self.assertEqual([a.label(v) for v in a.versions], ["a@1.2.3", "a", "a@3.0", "a@4.0-rc1"])
+        self.assertEqual(a.find("3").withdrawn, "broken")
 
 
 class Check(Tree):
@@ -46,59 +96,75 @@ class Check(Tree):
     def test_an_index_with_nothing_wrong(self):
         self.assertEqual(check.problems(self.root), [])
 
-    def test_an_entry(self):
-        good = ENTRY.format("a", "0" * 40)
+    def test_what_a_library_says(self):
+        good = COMMON.format("a")
         for text, expect in (
-            (good.replace('"a"', '"b"', 1), "`name` is 'b'"),
-            (good.replace("0" * 40, "v1"), "not a full commit"),
-            (good.replace("1.2.3", "1.2-rc1"), "one to four numbers"),
-            (good + 'url = "https://example.org/a.zip"\n', "either `git`"),
-            (good + "x\n", "does not parse"),
-            (good + "x = [\n" + "  1,\n" * 40 + "]\n", "46 lines, more than 40"),
+            (good.replace('"a"', '"d"', 1), "`name` is 'd', but the folder is named 'a'"),
+            (good.replace('licence = "MIT"\n', ""), "libraries/a/library.toml: has no `licence`"),
+            (good.replace("Math", "Maths"), "no category `Maths`"),
+            (good.replace('"Web"', '"Web", "Audio", "Images"'), "more than three"),
+            (good.replace("A library", "A" * 96), "longer than 95"),
+            (good.replace('"A library"', '"""\nA library\n"""'), "not one line"),
+            (good + "x\n", "libraries/a/library.toml: "),
+            (good + "x = [\n" + "  1,\n" * 40 + "]\n", "49 lines with its newest version, more than 40"),
             ("# Long because: it is not\n" + good, "need no"),
         ):
             with self.subTest(expect):
-                self.write("registry/installs.txt", "")
-                self.write("registry/a.toml", text)
+                self.write("libraries/a/library.toml", text)
                 self.refuses(expect)
-        self.write("registry/a.toml", "# Long because: of its files\n" + good + "x = [\n" + "  1,\n" * 40 + "]\n")
+        self.write("libraries/a/library.toml", "# Long because: of its files\n" + good + "x = [\n" + "  1,\n" * 40 + "]\n")
         self.assertEqual(check.problems(self.root), [])
 
-    def test_a_note(self):
+    def test_what_a_version_says(self):
+        good = SOURCE.format("1.2.3", ZEROS)
         for text, expect in (
-            (NOTE.replace("licence: MIT\n", ""), "no `licence`"),
-            (NOTE.replace("Math", "Maths"), "no category `Maths`"),
-            (NOTE.replace("Math, Web", "Math, Web, Audio, Images"), "more than three"),
-            (NOTE.replace("A library", "A" * 96), "longer than 95"),
-            ("A library\n", "does not begin"),
-            (NOTE + "[x](../docs/x.md)\n", "`../docs/x.md` leads to no file"),
-            (NOTE + "[x](../../b.toml)\n", "`../../b.toml` leads to no file"),
-            (NOTE + "[x](d.toml#y)\n", "`d.toml#y` leads to no file"),
+            (good.replace("1.2.3", "1.2.4"), "`version` is '1.2.4', but the folder is named '1.2.3'"),
+            (good.replace("1.2.3", "v1.2"), "not a version: 'v1.2'"),
+            (good.replace(ZEROS, "v1"), "versions/1.2.3/source.toml: `rev` is not a full commit"),
+            (good.replace("rev", "url", 1), "`sha256` is not 64"),
+            (good + "find = { unset = true }\n", "`find` is not set in library.toml"),
         ):
             with self.subTest(expect):
-                self.write("notes/a.md", text)
+                self.write("libraries/a/versions/1.2.3/source.toml", text)
                 self.refuses(expect)
 
-    def test_links_of_a_note(self):
-        self.write("notes/a.md", NOTE + "[x](b.toml) [x](#y) [x](https://example.org/../x) [x](../notes/b.md)\n")
+    def test_the_folder_of_a_library(self):
+        self.write("libraries/a/versions/1.2.3/readme.md", "")
+        self.refuses("libraries/a/versions/1.2.3: readme.md: not something")
+        (self.root / "libraries/a/versions/1.2.3/readme.md").unlink()
+        self.remove("libraries/a/example")
+        self.refuses("versions/1.2.3: no example/")
+        self.write("libraries/a/example/other.cpp", "")
+        self.refuses("libraries/a/example: holds no main.cpp")
+        self.write("libraries/a/example/main.cpp", "")
+        self.write("libraries/a/example/example.toml", 'deps = "b"\n')
+        self.refuses("example.toml: `deps`")
+        (self.root / "libraries/a/example/example.toml").unlink()
+        self.remove("libraries/a/versions")
+        self.refuses("has no version")
+
+    def test_a_patch_says_why(self):
+        change = "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n"
+        for text, expect in (
+            (change, "does not begin with a line that says why"),
+            ("Fixes the build.\n\n" + change, "Upstream"),
+            ("Upstream: https://example.org/1\n\n" + change, "says why"),
+            ("Fixes the build.\nUpstream: https://example.org/1\n", "holds no change"),
+        ):
+            with self.subTest(expect):
+                self.write("libraries/a/versions/1.2.3/patches/a.patch", text)
+                self.refuses(expect)
+        self.write("libraries/a/versions/1.2.3/patches/a.patch",
+                   "Fixes the build.\nUpstream: https://example.org/1\n\n" + change)
         self.assertEqual(check.problems(self.root), [])
 
-    def test_what_is_missing_or_left_over(self):
-        for path, expect in (("notes/a.md", "no note"), ("consumers/a.cpp", "no program")):
-            with self.subTest(expect):
-                kept = (self.root / path).read_text(encoding="utf-8")
-                (self.root / path).unlink()
-                self.refuses(expect)
-                self.write(path, kept)
-        for path in ("notes/d.md", "consumers/d.cpp"):
-            with self.subTest(path):
-                self.write(path, "")
-                self.refuses("`d` is no entry")
-                (self.root / path).unlink()
-
-    def test_a_row_of_another_version(self):
-        self.write("registry/installs.txt", "a 1.2.2 include=a.h\n")
-        self.refuses("a 1.2.2, but the entry is 1.2.3")
+    def test_links_of_a_note(self):
+        self.write("libraries/a/notes.md", "[x](../b) [x](#y) [x](https://example.org/../x) [x](library.toml)\n")
+        self.assertEqual(check.problems(self.root), [])
+        for link in ("../d", "../../../x", "b.toml#y"):
+            with self.subTest(link):
+                self.write("libraries/a/notes.md", f"[x]({link})\n")
+                self.refuses(f"`{link}` leads to nothing")
 
 
 class Plan(Tree):
@@ -109,6 +175,7 @@ class Plan(Tree):
                     for name, deps in (("a", []), ("b", ["a"]), ("c", ["b"]))}
         self.status = {"runs": {}, "libraries": measured}
         self.write("tools/corpus.py", "")
+        self.write("measured/results.json", json.dumps(self.status))
         patch = mock.patch.object(plan, "ROOT", self.root)
         patch.start()
         self.addCleanup(patch.stop)
@@ -122,44 +189,75 @@ class Plan(Tree):
         self.git("add", "-A")
         self.git("commit", "-qm", "x")
 
-    def changed(self):
+    def after(self, what=None):
+        """What `what`, plan.changed by default, says of the changes made since the last commit."""
         self.commit()
-        return plan.git("rev-parse", "HEAD~1", cwd=self.root).stdout.strip()
-
-    def after(self):
-        base = self.changed()
+        base = plan.git("rev-parse", "HEAD~1", cwd=self.root).stdout.strip()
         with mock.patch.object(plan, "git", lambda *a, cwd=self.root, check=True: subprocess.run(
                 ["git", *a], cwd=cwd, capture_output=True, text=True, check=check)):
-            return plan.changed(base)
+            return (what or plan.changed)(base)
 
     def test_what_a_change_is_to(self):
-        entry = ENTRY.format("a", "0" * 40)
+        source = SOURCE.format("1.2.3", ONES)
         for path, text, expect in (
-            ("registry/a.toml", "# a comment\n" + entry, (set(), set(), False)),
-            ("registry/a.toml", ENTRY.format("a", "1" * 40), ({"a"}, set(), False)),
-            ("consumers/a.cpp", "int main() { return 0; }\n", ({"a"}, set(), False)),
-            ("consumers/consumers.toml", '[consumers.b]\nincludes = ["<b.h>"]\n[consumers.c]\nincludes = ["<c.hpp>"]\n',
-             ({"c"}, set(), False)),
-            ("notes/a.md", NOTE + "\n", (set(), set(), False)),
+            ("libraries/a/library.toml", "# a comment\n" + COMMON.format("a"), (set(), set(), False)),
+            ("libraries/a/library.toml", COMMON.format("a").replace("MIT", "Zlib"), (set(), set(), False)),
+            ("libraries/a/versions/1.2.3/source.toml", source, ({"a@1.2.3"}, set(), False)),
+            ("libraries/a/versions/1.2.3/patches/a.patch", "x", ({"a@1.2.3"}, set(), False)),
+            ("libraries/a/versions/2.0/source.toml", SOURCE.format("2.0", ONES), ({"a@2.0"}, set(), False)),
+            ("libraries/a/library.toml", COMMON.format("a") + 'targets = ["a"]\n', ({"a@1.2.3", "a@2.0"}, set(), False)),
+            ("libraries/a/versions/2.0/example/main.cpp", "int main() { return 0; }\n", ({"a@2.0"}, set(), False)),
+            ("libraries/a/example/helper.h", "\n", ({"a@1.2.3"}, set(), False)),
+            ("libraries/c/example/example.toml", 'target = "c::c"\n', (set(), set(), False)),
+            ("libraries/c/example/example.toml", 'deps = ["a"]\n', ({"c@1.2.3"}, set(), False)),
+            ("libraries/a/notes.md", "A note.\n", (set(), set(), False)),
             ("tools/corpus.py", "# other\n", (set(), set(), True)),
         ):
-            with self.subTest(path=path):
+            with self.subTest(path=path, text=text):
                 self.write(path, text)
                 self.assertEqual(self.after(), expect)
-        (self.root / "registry/b.toml").unlink()
-        self.assertEqual(self.after(), (set(), {"b"}, False))
+        self.remove("libraries/a/versions/1.2.3")
+        self.assertEqual(self.after(), (set(), {"a@1.2.3"}, False))
+
+    def plan_of(self, base):
+        out = self.root / "plan.json"
+        with mock.patch.object(plan, "check_pin", lambda entry: (True, "pinned")), \
+                mock.patch("builtins.print"):
+            plan.plan_change(argparse.Namespace(base=base, out=out))
+        return json.loads(out.read_text())
+
+    def test_a_new_version_is_built_with_what_uses_the_library(self):
+        self.write("libraries/a/versions/2.0/source.toml", SOURCE.format("2.0", ONES))
+        found = self.after(self.plan_of)
+        self.assertEqual({name: row["why"] for name, row in found["entries"].items()}, {"a": "changed", "b": "uses a"})
+        # An older one is used by nobody who does not ask for it.
+        self.write("libraries/a/versions/1.0/source.toml", SOURCE.format("1.0", ONES))
+        self.assertEqual(list(self.after(self.plan_of)["entries"]), ["a@1.0"])
+
+    def test_a_removed_version_is_said(self):
+        self.write("libraries/a/versions/2.0/source.toml", SOURCE.format("2.0", ONES))
+        self.commit()
+        self.remove("libraries/a/versions/1.2.3")
+        self.assertEqual(self.after(self.plan_of)["removed"], ["a@1.2.3"])
+
+    def test_a_change_to_everything_builds_a_sample(self):
+        self.write("libraries/stb/library.toml", COMMON.format("stb"))
+        self.write("libraries/stb/versions/1/source.toml", SOURCE.format("1", ZEROS))
+        self.write("libraries/stb/example/main.cpp", "")
+        with mock.patch.object(plan, "MOST_CHANGED", 0):
+            found = self.after(self.plan_of)
+        self.assertEqual((found["whole"], list(found["entries"])), (1, ["stb"]))
 
     def test_dependents(self):
-        measured = plan.Measured(self.status, plan.load_entries(), "linux")
-        self.assertEqual(measured.dependents({"a"}), (["b"], []))
-        self.assertEqual(measured.dependents({"c"}), ([], []))
+        def measured():
+            return plan.Measured(self.status, corpus.load_packages(self.root), "linux")
+        self.assertEqual(measured().dependents({"a"}), (["b"], []))
+        self.assertEqual(measured().dependents({"c"}), ([], []))
         self.status["libraries"]["b"]["1.2.3"]["linux"]["seconds"] = plan.DEPENDENTS_SECONDS + 1
-        measured = plan.Measured(self.status, plan.load_entries(), "linux")
-        self.assertEqual(measured.dependents({"a"}), ([], ["b"]))
+        self.assertEqual(measured().dependents({"a"}), ([], ["b"]))
         # One that failed before says nothing about the change.
         self.status["libraries"]["b"]["1.2.3"]["linux"]["result"] = "fail"
-        measured = plan.Measured(self.status, plan.load_entries(), "linux")
-        self.assertEqual(measured.dependents({"a"}), ([], []))
+        self.assertEqual(measured().dependents({"a"}), ([], []))
 
     def test_the_jobs(self):
         rows = json.loads(plan.matrix({"linux": ["a", "b", "c"], "macos": []}, {"linux": 2, "macos": 1}))["include"]
