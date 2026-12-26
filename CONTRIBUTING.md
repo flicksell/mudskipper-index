@@ -106,7 +106,13 @@ These are the keys most entries use:
 | `systems` | The systems it builds on, when not all three: `systems = ["linux", "macos"]` |
 | `[linux]`, `[windows]`, `[macos]` | Settings for one system |
 
-A library with no CMake build has a recipe: `build = "sources"` with a list of its files, or `build = "commands"` with the commands of its own build. [sqlite3](registry/sqlite3.toml) and [libsodium](registry/libsodium.toml) are examples of each.
+A library with no CMake build says so with `build`:
+
+| `build` | For | Example |
+|---|---|---|
+| `"autotools"`, `"meson"` | A `configure` script or a Meson build. Often this one line is all of it | [gmp](registry/gmp.toml), [pixman](registry/pixman.toml) |
+| `"sources"` | Files to compile, or headers alone | [sqlite3](registry/sqlite3.toml), [stb](registry/stb.toml) |
+| `"commands"` | The commands of the library's own build, when nothing else fits | [luajit](registry/luajit.toml) |
 
 The complete reference is part of `mud`'s documentation: [every key of an entry](https://github.com/flicksell/mudskipper/blob/main/docs/contracts/index.md#file-format), and [how to write a recipe](https://github.com/flicksell/mudskipper/blob/main/docs/adding-libraries.md).
 
