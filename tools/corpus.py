@@ -1126,9 +1126,9 @@ def render_markdown_table(records: list[dict[str, Any]]) -> str:
             f"| {seconds} | {escape_md_cell(pulled, 60)} | {escape_md_cell(shared, 60)} | {notes} |"
         )
     worked = sum(1 for rec in records if rec["works"])
-    total = len(records)
+    skipped = sum(1 for rec in records if rec["result"] == "skipped")
     lines.append("")
-    lines.append(f"{worked} of {total} work")
+    lines.append(f"{worked} of {len(records) - skipped} work" + (f", {skipped} skipped" if skipped else ""))
     return "\n".join(lines) + "\n"
 
 
