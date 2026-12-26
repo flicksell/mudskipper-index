@@ -12,8 +12,9 @@
 
 They become one commit on top of that history and of the import before it, which is then merged
 into the branch checked out here. So it can be run again: git merges what changed there since
-the last import with what changed here, and a conflict is one like any other (resolve it, run
-`python3 status/update.py`, commit). Nothing is pushed.
+the last import with what changed here, and MUD_REF becomes <ref>, whose `mud` reads those entries.
+A conflict is one like any other: resolve it, run `python3 status/update.py`, write <ref>'s commit
+into MUD_REF, commit. Nothing is pushed.
 """
 
 import argparse
@@ -102,9 +103,12 @@ def main():
         print("nothing changed since the last import")
         return
     if git("merge", "--no-ff", "--no-commit", imported, check=False).returncode:
-        sys.exit("error: resolve the conflicts, run `python3 status/update.py`, and commit")
+        sys.exit("error: resolve the conflicts, run `python3 status/update.py`, write "
+                 f"{commit} into MUD_REF, and commit")
     subprocess.run([sys.executable, str(ROOT / "status" / "update.py")], check=True)
-    git("add", "status", "README.md")
+    # The entries are those of this mud, which may read what an older one does not.
+    (ROOT / "MUD_REF").write_text(commit + "\n", encoding="utf-8")
+    git("add", "status", "README.md", "MUD_REF")
     git("commit", "--quiet", "-m", f"Merge the index of mudskipper {commit[:8]}")
     print(f"merged {title}: {imported}. Next: python3 tools/check.py, then push")
 
