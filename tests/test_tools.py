@@ -168,6 +168,18 @@ class Check(Tree):
                 self.refuses(f"`{link}` leads to nothing")
 
 
+class Runner(Tree):
+    def test_a_workspace_with_read_only_sources_is_removed(self):
+        self.write("work/mud-home/src/a/include/a.h", "")
+        outside = self.root / "libraries" / "a"
+        (self.root / "work/mud-home/src/a/link").symlink_to(outside)
+        for path in ("include/a.h", "include", "."):
+            (self.root / "work/mud-home/src/a" / path).chmod(0o444 if path.endswith(".h") else 0o555)
+        corpus.remove_tree(self.root / "work")
+        self.assertFalse((self.root / "work").exists())
+        self.assertTrue((outside / "library.toml").is_file())
+
+
 class New(Tree):
     def make(self, *args):
         with mock.patch.object(new, "ROOT", self.root), mock.patch.object(new, "commit_of", lambda url, tag: ONES), \
