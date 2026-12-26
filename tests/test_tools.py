@@ -16,6 +16,7 @@ sys.path.insert(0, str(REPO / "tools"))
 import check  # noqa: E402
 import corpus  # noqa: E402
 import library  # noqa: E402
+import new  # noqa: E402
 import plan  # noqa: E402
 
 COMMON = 'name = "{0}"\ndescription = "A library"\nlicence = "MIT"\ncategories = ["Math", "Web"]\ngit = "https://example.org/{0}"\n'
@@ -165,6 +166,35 @@ class Check(Tree):
             with self.subTest(link):
                 self.write("libraries/a/notes.md", f"[x]({link})\n")
                 self.refuses(f"`{link}` leads to nothing")
+
+
+class New(Tree):
+    def make(self, *args):
+        with mock.patch.object(new, "ROOT", self.root), mock.patch.object(new, "commit_of", lambda url, tag: ONES), \
+                mock.patch.object(sys, "argv", ["new.py", *args]), mock.patch("builtins.print"):
+            return new.main()
+
+    def test_the_version_of_a_tag(self):
+        for tag, version in (("v1.2.3", "1.2.3"), ("curl-8_24_0", "8.24.0"), ("bzip2-1.0.8", "1.0.8"),
+                             ("v1.0-rc2", "1.0-rc2"), ("1.1.1w", "1.1.1w"), ("Version-3-0-0-release", "3.0.0")):
+            self.assertEqual(new.version_of(tag), version)
+
+    def test_a_library(self):
+        self.make("https://example.org/New_Lib.git", "v2.0")
+        folder = self.root / "libraries" / "new_lib"
+        self.assertEqual((folder / "versions/2.0/source.toml").read_text(), SOURCE.format("2.0", ONES).replace(
+            "rev", 'tag = "v2.0"\nrev'))
+        # What is left to fill in is asked for.
+        found = check.problems(self.root)
+        self.assertEqual([problem.split(": ", 1)[1] for problem in found],
+                         ["has no `description`", "has no `licence`", "has no `categories`"])
+
+    def test_a_version_of_one_that_is_here(self):
+        self.make("https://example.org/a/", "v2.0")
+        self.assertEqual(library.load_index(self.root)["a"].newest.version, "2.0")
+        self.assertEqual(check.problems(self.root), [])
+        with self.assertRaisesRegex(SystemExit, "a has version 2.0 already"):
+            self.make("https://example.org/a", "2.0")
 
 
 class Plan(Tree):

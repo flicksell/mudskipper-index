@@ -1,72 +1,66 @@
 # Contributing
 
-You can add a library you wrote or one you use. A pull request adds three things:
+You can add a library you wrote or one you use, or a version of a library that is here. Each library is a folder:
 
-| File | What it is |
-|---|---|
-| `registry/<name>.toml` | The entry: where the source is and how to build it |
-| `consumers/<name>.cpp`, `consumers/<name>.c`, or a table in `consumers/consumers.toml` | A program that uses the library and returns 0 |
-| `notes/<name>.md` | A note: what the library is, its licence and its categories |
+```
+libraries/<name>/
+  library.toml          what is true of every version
+  versions/<version>/
+    source.toml         where this version comes from, and what is different in it
+  example/main.cpp      a program that uses the library and returns 0
+  notes.md              optional: what a user of the library should know
+```
 
-The checks build the library on Linux, Windows and macOS, so you can open a pull request without having `mud` or all three systems.
+The checks build it on Linux, Windows and macOS, so you can open a pull request without having `mud` or all three systems.
 
-## An example, from nothing to a pull request
+## Add a library
 
 The library is [tinyxml2](https://github.com/leethomason/tinyxml2), which has a CMake build.
 
-### 1. Write the entry
+### 1. Write the files
 
-Find the commit of the release:
+A script makes the folder from the repository and the tag of a release:
 
 ```sh
-$ git ls-remote https://github.com/leethomason/tinyxml2 'refs/tags/11.0.0*'
-9148bdf719e997d1f474be6bcc7943881046dba1	refs/tags/11.0.0
+python3 tools/new.py https://github.com/leethomason/tinyxml2 11.0.0
 ```
 
-When a second line ends in `^{}`, take the commit of that line. Then write `registry/tinyxml2.toml`:
+It writes `libraries/tinyxml2/versions/11.0.0/source.toml`, which is done:
 
 ```toml
-name = "tinyxml2"
 version = "11.0.0"
-
-git = "https://github.com/leethomason/tinyxml2"
 tag = "11.0.0"
 rev = "9148bdf719e997d1f474be6bcc7943881046dba1"
 ```
 
-Start with no settings. `mud` builds static libraries and switches off a library's tests, examples and documentation by itself.
-
-### 2. Write the program
-
-For a few lines, add a table to `consumers/consumers.toml`. `use` is the body of `main`:
+and `libraries/tinyxml2/library.toml`, whose empty lines are yours to fill:
 
 ```toml
-[consumers.tinyxml2]
-target = "tinyxml2::tinyxml2"
-includes = ["<tinyxml2.h>"]
-use = """
-tinyxml2::XMLDocument document;
-return document.Parse("<a/>") == tinyxml2::XML_SUCCESS ? 0 : 1;
-"""
+name = "tinyxml2"
+description = "XML parser and writer in two C++ files"
+licence = "Zlib"
+categories = ["Serialization"]
+git = "https://github.com/leethomason/tinyxml2"
 ```
 
-`target` is the CMake target the library exports. For a longer program, write `consumers/tinyxml2.cpp` (or `.c`) instead. Call a function that is compiled into the library, not only one from a header, so that the program proves the link. It must not open a window, use the network, or wait for input.
+Start with no settings. `mud` builds static libraries and switches off a library's tests, examples and documentation by itself.
 
-### 3. Write the note
+### 2. Write the example
 
-`notes/tinyxml2.md`:
+`libraries/tinyxml2/example/main.cpp`, or `main.c`:
 
-```markdown
----
-description: XML parser and writer in two C++ files
-licence: Zlib
-categories: Serialization
----
+```cpp
+#include <tinyxml2.h>
+
+int main() {
+    tinyxml2::XMLDocument document;
+    return document.Parse("<a/>") == tinyxml2::XML_SUCCESS ? 0 : 1;
+}
 ```
 
-[What else a note can say](#the-note) is below.
+Call a function that is compiled into the library, not only one from a header, so that the program proves the link. It must not open a window, use the network, or wait for input.
 
-### 4. Try it
+### 3. Try it
 
 The first command needs Python 3.11 or newer. The second also needs [`mud`](https://github.com/flicksell/mudskipper#install), and builds the library on your machine:
 
@@ -75,28 +69,72 @@ python3 tools/check.py
 python3 tools/corpus.py --mud mud --only tinyxml2 --out out
 ```
 
-When the build fails, the message says what is missing, and `out/logs/` has the whole output. [Settings](#the-entry) lists what an entry can say about it.
+When the build fails, the message says what is missing, and `out/logs/` has the whole output. [Settings](#settings) lists what a library can say about it.
 
-### 5. Open a pull request
+### 4. Open a pull request
 
 The checks start by themselves. The run called **Build** ends in a table with a row for your library:
 
-| Entry | Why | Source | Linux | Windows | macOS |
+| Library | Why | Source | Linux | Windows | macOS |
 |---|---|---|---|---|---|
 | tinyxml2 | changed | tag `11.0.0` | builds and runs, 2 s | builds and runs, 5 s | builds and runs, 3 s |
 
 Once the pull request is merged, `mud add tinyxml2` works for everyone. No release of `mud` is needed.
 
-## The entry
+## Add a version
 
-These are the keys most entries use:
+A version that builds as the others do is one file of three lines. The same script writes it when the library is here already:
+
+```sh
+python3 tools/new.py https://github.com/leethomason/tinyxml2 11.1.0
+```
+
+- **Leave the older versions.** Somebody has pinned them. A pull request that removes one fails its check.
+- **Read `library.toml` and the notes again.** A default, a dependency or the licence may have changed. What changed for good goes into `library.toml`, and what the older versions still need into theirs.
+- **`mud add` takes the newest version** as soon as the pull request is merged. Libraries that use this one are built with it on the pull request.
+
+What is different in one version goes into its `source.toml`, which is laid over `library.toml` key by key. A table is merged, anything else takes the place of what is there, and `{ unset = true }` removes it:
+
+```toml
+version = "1.9.0"
+tag = "v1.9.0"
+rev = "8c5e1d2b3a49687f0e1d2c3b4a5968778695a4b3"
+targets = ["foo::foo"]
+options = { FOO_IDN = { unset = true }, FOO_OLD_TLS = false }
+```
+
+A version may also have an `example/` of its own, in place of the library's, and a `notes.md` that is shown after the library's.
+
+### A version nobody should use
+
+```toml
+withdrawn = "writes past the end of its buffer: https://example.com/greet/issues/68"
+```
+
+This line in its `source.toml` keeps it from anyone new. Who has pinned it still builds, and is told the reason once. Write it for them: what is wrong, and where to read more.
+
+A library that begins to count anew, from `20190702` to `1.0`, needs it too, since 20190702 is the higher number. Say then that nothing is wrong: `withdrawn = "nothing is wrong with it: the library counts from 1.0 since, which mud cannot compare with this number"`.
+
+## Names
+
+- **`name`** is what people type after `mud add`: the name they know the library by, in lower-case letters, digits and `_ . + -`.
+- **`title`** is what they are shown in its place, any text: `Qt 6 Base`. Leave it out when it would be the name again.
+- **`version`** is upstream's, without what surrounds it: `37.0` for the tag `v37.0`, `8.24.0` for `curl-8_24_0`, the date of the commit (`2026.12.8`) for a library without releases. One to four numbers, then a letter (`1.1.1w`) or a pre-release (`2.0.0-rc1`) when upstream has one.
+
+What the files say counts, and nothing reads a name from a folder. So that people find things, a folder is named after the library or the version in it, which the check holds you to.
+
+## Settings
+
+These are the keys most libraries use in `library.toml`:
 
 | Key | What it says |
 |---|---|
-| `name` | What people type after `mud add`. The same as the file's name: lower-case letters, digits and `_ . + -` |
-| `version` | The release as one to four numbers with dots between them: `1.6.59` |
-| `git`, `rev`, `tag` | The repository, the full commit, and the tag that points at it |
-| `url`, `sha256` | In place of `git`: a release archive and its SHA-256 |
+| `description` | What the library is, in at most 95 characters. No praise |
+| `licence` | The [SPDX expression](https://spdx.org/licenses/), from its source |
+| `categories` | One to three, the best fitting first: Audio, Compression, Concurrency, Cryptography, Databases, Game development, Graphics, Images, Logging, Math, Networking, Scripting, Serialization, Testing, Text and formats, User interface, Utilities, Web |
+| `homepage`, `documentation` | Addresses |
+| `install-first` | What to install on the machine first, when the build needs it: `{ apt = "uuid-dev", dnf = "libuuid-devel" }`. Also `pacman`, `brew`, `winget`, `pip` |
+| `git` | The repository. A library that comes as an archive has `url` and `sha256` in each `source.toml` instead |
 | `repositories` | Other addresses of the same library, such as mirrors and old homes |
 | `find` | Other names that projects use for it in `find_package` |
 | `options` | CMake options of the library: `options = { PNG_SHARED = false }` |
@@ -110,32 +148,45 @@ A library with no CMake build says so with `build`:
 
 | `build` | For | Example |
 |---|---|---|
-| `"autotools"`, `"meson"` | A `configure` script or a Meson build. Often this one line is all of it | [gmp](registry/gmp.toml), [pixman](registry/pixman.toml) |
-| `"sources"` | Files to compile, or headers alone | [sqlite3](registry/sqlite3.toml), [stb](registry/stb.toml) |
-| `"commands"` | The commands of the library's own build, when nothing else fits | [luajit](registry/luajit.toml) |
+| `"autotools"`, `"meson"` | A `configure` script or a Meson build. Often this one line is all of it | [gmp](libraries/gmp/library.toml), [pixman](libraries/pixman/library.toml) |
+| `"sources"` | Files to compile, or headers alone | [sqlite3](libraries/sqlite3/library.toml), [stb](libraries/stb/library.toml) |
+| `"commands"` | The commands of the library's own build, when nothing else fits | [luajit](libraries/luajit/library.toml) |
 
-The complete reference is part of `mud`'s documentation: [every key of an entry](https://github.com/flicksell/mudskipper/blob/main/docs/contracts/index.md#file-format), and [how to write a recipe](https://github.com/flicksell/mudskipper/blob/main/docs/adding-libraries.md).
+The complete reference is part of `mud`'s documentation: [every key](https://github.com/flicksell/mudskipper/blob/main/docs/contracts/index.md#librarytoml), and [how to write a recipe](https://github.com/flicksell/mudskipper/blob/main/docs/adding-libraries.md).
 
-An entry says as little as possible:
+A library says as little as possible:
 
 - **One line for each thing that differs.** Leave out what the library does by itself.
 - **A comment says why**, where a reader cannot see it from the line.
-- **At most 40 lines**, blank lines and comments not counted. One that needs more begins with a line `# Long because: ` and the reason.
+- **At most 40 lines** in `library.toml` and the newest `source.toml` together, blank lines and comments not counted. One that needs more begins with a line `# Long because: ` and the reason.
 - **Dependencies come from the index.** A library must not build its own copy of one that is here.
 
-## The note
+## Patches and files
 
-The block at the top has these lines. The first three are required:
+A library is built as it was released. When it does not build so, look for a setting first, then for a newer commit. What is left can be changed in the source, for one version:
 
-| Line | What it holds |
-|---|---|
-| `description` | What the library is, in at most 95 characters. No praise. In double quotes when it holds a colon |
-| `licence` | The [SPDX expression](https://spdx.org/licenses/) of this version, from its source |
-| `categories` | One to three, the best fitting first: Audio, Compression, Concurrency, Cryptography, Databases, Game development, Graphics, Images, Logging, Math, Networking, Scripting, Serialization, Testing, Text and formats, User interface, Utilities, Web |
-| `homepage`, `documentation` | Addresses |
-| `apt`, `dnf`, `pacman`, `brew`, `winget`, `pip` | What to install on the machine first, when the build needs it |
+- **`versions/<version>/patches/`** holds `*.patch` files, applied in the order of their names, as `git diff` writes them.
+- **`versions/<version>/files/`** holds files that are placed over the source at the same paths: a header that the library's own build would have written, a `CMakeLists.txt` for a library that has none.
 
-Below it, add any of these sections a user of the library would miss: `## Use it`, `## What you get`, `## If you need more`, `## Platforms`, `## Warnings`. [notes/openssl.md](notes/openssl.md) has most of them.
+A patch is accepted when it makes the library build or fixes what is unsafe, is small, and is on its way upstream. One that adds a feature, changes what the library does or silences a warning is not. It begins with why it is there and where it was sent:
+
+```diff
+GCC 15 no longer includes <cstdint> through <string>.
+Upstream: https://example.com/greet/pull/71
+
+--- a/src/greet.hpp
++++ b/src/greet.hpp
+@@ -1,2 +1,3 @@
+ #pragma once
++#include <cstdint>
+ #include <string>
+```
+
+For a library that nobody maintains any more, say so in place of the address.
+
+## Notes
+
+`notes.md` is Markdown, and most libraries need none. Add any of these sections a user of the library would miss: `## Use it`, `## What you get`, `## If you need more`, `## Platforms`, `## Warnings`. [The notes of openssl](libraries/openssl/notes.md) have most of them.
 
 `## If you need more` begins with a table. `For` is the use case, `Add` names libraries of the index, `Set` holds settings in backticks, and `Note` is free text:
 
@@ -146,30 +197,28 @@ Below it, add any of these sections a user of the library would miss: `## Use it
 | `import fmt;` | | `FMT_MODULE = true` | Needs a compiler that supports modules. |
 ```
 
-Links in a note are written as from `registry/`: `zlib.toml` leads to another library's page. Whatever is not in this repository has its full address.
+A link to another library is one to its folder: `[zlib](../zlib)`.
 
-## Changing an entry
+## More about the example
 
-To move a library to a new release, change `version`, `tag` and `rev` (or `url` and `sha256`), and read the note again: a default or the licence may have changed.
+An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` and a `mud.toml` is a CMake project of its own, for a library that is used from CMake. `example.toml` beside them says what is out of the ordinary:
 
-`registry/installs.txt` lists what each library installs at its version, and is written by a script. After the **Build** run of your pull request, take its results:
-
-```sh
-gh run download <run id> --repo flicksell/mudskipper-index --pattern 'results-*' --dir out
-python3 tools/installs.py out
-```
-
-A new library can be merged without its row. For a changed version, the check asks for the new row or for the old one to be removed.
+| Key | What it says |
+|---|---|
+| `deps` | More libraries the example needs: `deps = ["vulkan-headers"]` |
+| `timeout` | Seconds that a command may take, for a library that builds for longer than half an hour |
+| `target` | The CMake target a program links, when neither `targets` nor a build says it |
 
 ## What the checks do
 
 | Check | When | What |
 |---|---|---|
-| **Check** | Every push and pull request | Every entry parses, is pinned, is named like its file, and is short or says why not. Each has a program and a note with a description, a licence and categories. `installs.txt` names the versions of the entries |
-| **Build** | A pull request that changes an entry or its program | The tag points at the commit, or the archive has the SHA-256. The library builds and its program runs on Linux, Windows and macOS. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
+| **Check** | Every push and pull request | The files parse and fit together, folders are named after what is in them, every version is pinned, every library has a description, a licence, categories and an example, and is short or says why not. Every patch says why it is there. Links in notes lead somewhere |
+| **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
+| **Main** | After the merge | The same builds again. What they found goes into `measured/` |
 | **Corpus** | Started by a maintainer | Any part of the index, or all of it |
 
-All of them build with the `mud` of the commit in [MUD_REF](MUD_REF).
+All of them build with the `mud` of the commit in [MUD_REF](MUD_REF). A pull request never changes `measured/`, and none waits for it.
 
 A pull request from a fork runs with a token that can only read, and has no secrets.
 
@@ -178,17 +227,18 @@ A pull request from a fork runs with a token that can only read, and has no secr
 - The source is the library's own repository or release page, and the version is a release.
 - The name is the one people know the library by.
 - Every setting is needed, and a comment gives the reason where it is not plain.
-- Nothing is taken from the machine that the entry or the note does not name.
-- The licence in the note is that of the source.
-- The program calls the library, and the build is green on the three systems. A library that cannot build on one of them says so with `systems`, and the pull request says why.
+- What stands in `library.toml` is true of every version.
+- Nothing is taken from the machine that `library.toml` or the notes do not name.
+- The licence is that of the source.
+- The example calls the library, and the build is green on the three systems. A library that cannot build on one of them says so with `systems`, and the pull request says why.
+- A patch meets the rules above, and does what its first line says and nothing else.
 
 ## For maintainers
 
-**Results.** Start the **Corpus** workflow on `main` with names, or `all`. When it is done, take its results into `status/status.json` and the table of the README:
+**Results.** Start the **Corpus** workflow on `main` with names, or `all`. It writes what it finds into `measured/` and the table of the README:
 
 ```sh
-gh workflow run corpus.yml -f libraries=zlib,fmt
-python3 status/update.py <run id>
+gh workflow run corpus.yml -f libraries=zlib,fmt@11.2.0
 ```
 
-**A newer `mud`.** Write its commit into `MUD_REF` in a pull request, which builds two libraries with it. An entry may use a new key only once the `mud` that people have can read it: one that cannot load the index keeps the copy it has.
+**A newer `mud`.** Write its commit into `MUD_REF` in a pull request, which builds two libraries with it. A library may use a new key only once the `mud` that people have can read it: one that cannot load the index keeps the copy it has.

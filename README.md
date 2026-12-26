@@ -16,26 +16,35 @@ mud add zlib
 
 `mud search <word>` looks through the index, `mud info <name>` shows one library, and `mud index update` fetches the newest index at once.
 
-## What an entry looks like
+## What a library looks like
 
-This is all of [registry/tinyxml2.toml](registry/tinyxml2.toml):
+Each library has a folder. This is all of [libraries/tinyxml2](libraries/tinyxml2): `library.toml` says what is true of every version,
 
 ```toml
 name = "tinyxml2"
-version = "11.0.0"
-
+description = "XML parser and writer in two C++ files"
+licence = "Zlib"
+categories = ["Serialization"]
 git = "https://github.com/leethomason/tinyxml2"
+```
+
+`versions/11.0.0/source.toml` where one version comes from,
+
+```toml
+version = "11.0.0"
 tag = "11.0.0"
 rev = "9148bdf719e997d1f474be6bcc7943881046dba1"
 ```
 
-A library whose own CMake build works needs no more. Others have a line for each thing that differs: an option to set, the name other projects look it up by, or a short recipe when the library has no CMake build.
+and `example/main.cpp` is a program that uses it.
+
+A library whose own CMake build works needs no more, and another version of it is one more file of three lines. Others have a line for each thing that differs: an option to set, the name other projects look it up by, or a short recipe when the library has no CMake build.
 
 ## How the libraries are proven
 
-Every library has a small program in [consumers/](consumers/) that includes its headers and calls it. A library works on a system when `mud` builds it from source there, together with its dependencies, and that program links and exits with 0. Linux builds run in a bare Ubuntu image, so that a library cannot quietly use one the machine has. The compiler of each system is in the table.
+The example of a library includes its headers and calls it. A library works on a system when `mud` builds it from source there, together with its dependencies, and the example links and exits with 0. Linux builds run in a bare Ubuntu image, so that a library cannot quietly use one the machine has. The compiler of each system is in the table.
 
-<!-- numbers: written by status/update.py -->
+<!-- numbers: written by tools/measured.py -->
 381 libraries. The newest version of each, measured between 2026-12-21 and 2026-12-26:
 
 | System | Build and run | Fail | Not for this system | Not tested yet |
@@ -45,26 +54,24 @@ Every library has a small program in [consumers/](consumers/) that includes its 
 | macOS, AppleClang 17.0.0 | 367 | 3: cairo, jemalloc, pybind11 | 11 | 0 |
 <!-- /numbers -->
 
-A pull request that changes an entry builds it, and the libraries that depend on it, on all three systems. [status/status.json](status/status.json) holds the newest result of each library on each system, with the run it comes from, the compiler, the time and the disk space it took.
+A pull request that changes a library builds it, and the libraries that depend on it, on all three systems. When it is merged, the same is built again and what came of it is written into [measured/results.json](measured/results.json): the newest result of each version on each system, with the run it comes from, the compiler, the time and the disk space it took.
 
 ## Add a library
 
-An entry, a program of a few lines, and a note of three: [CONTRIBUTING.md](CONTRIBUTING.md) goes through all of it with an example.
+A folder with two small files and a program of a few lines: [CONTRIBUTING.md](CONTRIBUTING.md) goes through all of it with an example.
 
 ## What is here
 
 | Folder | Holds |
 |---|---|
-| [registry/](registry/) | One file per library, `<name>.toml`, and `installs.txt`, the headers and pkg-config modules each library installs |
-| [notes/](notes/) | One page per library: what it is, its licence, what is switched on and off, what to add for a use case, and what to look out for |
-| [consumers/](consumers/) | The programs that prove the libraries |
-| [status/](status/) | The results, and the script that takes them from the runs |
+| [libraries/](libraries/) | A folder for each library: `library.toml`, a folder for each version, an example, and notes on what a user should know |
+| [measured/](measured/) | What the builds found. Written by the workflows and never by hand |
 | [tools/](tools/) | What the workflows run, which also runs on your machine |
 
 ## Use an index of your own
 
-`MUD_INDEX` names the repository, branch and folder that `mud` fetches the index from. Its default is this one:
+`MUD_INDEX` names the repository and branch that `mud` fetches the index from. Its default is this one:
 
 ```sh
-MUD_INDEX="https://github.com/flicksell/mudskipper-index#main:registry"
+MUD_INDEX="https://github.com/flicksell/mudskipper-index#main"
 ```
