@@ -51,7 +51,7 @@ The example of a library includes its headers and calls it. A library works on a
 |---|---:|---|---:|---:|
 | Linux, GNU 13.3.0 | 374 | 1: pybind11 | 6 | 0 |
 | Windows, MSVC 19.52.37032.0 | 359 | 2: pybind11, qtdeclarative | 20 | 0 |
-| macOS, AppleClang 17.0.0 | 365 | 3: cairo, jemalloc, pybind11 | 11 | 2 |
+| macOS, AppleClang 17.0.0 | 367 | 3: cairo, jemalloc, pybind11 | 11 | 0 |
 <!-- /numbers -->
 
 A pull request that changes a library builds it, and the libraries that depend on it, on all three systems. When it is merged, the same is built again and what came of it is written into [measured/results.json](measured/results.json): the newest result of each version on each system, with the run it comes from, the compiler, the time and the disk space it took.
