@@ -1,11 +1,12 @@
 name: Build
 
-# Builds the entries a pull request changes, and those that depend on them, on the three systems.
+# Builds the versions a pull request changes, and the libraries that depend on them, on the three
+# systems.
 # Safe for pull requests from forks: a token that only reads, no secrets, and nothing from the
 # pull request put into a script's text (tests/test_workflows.py checks it).
 on:
   pull_request:
-    paths: ["registry/**", "consumers/**", "tools/**", ".github/**", "MUD_REF"]
+    paths: ["libraries/**", "tools/**", ".github/**", "MUD_REF"]
 
 permissions:
   contents: read
@@ -29,11 +30,11 @@ jobs:
           persist-credentials: false
 
       - id: plan
-        name: Find the changed entries and check their sources
+        name: Find what changed and check its sources
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          matrix="$(python3 tools/plan.py pull-request --base "${BASE}" --out plan.json)"
+          matrix="$(python3 tools/plan.py change --base "${BASE}" --out plan.json)"
           echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
           cat plan.json
 

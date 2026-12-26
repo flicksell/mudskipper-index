@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Builds libraries of the index with `mud` and runs the consumer program of each.
+"""Builds libraries of the index with `mud` and runs the example of each.
 
-  tools/corpus.py --mud <mud> --only zlib,fmt [--out <folder>]
+  tools/corpus.py --mud <mud> --only zlib,fmt@11.2.0 [--out <folder>]
   tools/corpus.py --mud <mud> --all [--shard <i>/<n>] [--out <folder>]
   tools/corpus.py --merge <folder>... --out <folder>
 
-For each library: a new project that depends on it by name, with its program from consumers/,
+A name alone is the newest version. For each: a new project that depends on it, with its example,
 then `mud build` and `mud run`. It works when both exit 0. All of them share one new store in a
 temporary folder, never the user's. results.json in --out holds what was found, results.md a table,
 and logs/ the output of what failed.
@@ -37,10 +37,9 @@ except ImportError as exc:
     sys.stderr.write(f"error: Python 3.11+ with tomllib is required ({exc})\n")
     raise SystemExit(1)
 
+import library
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CONSUMERS = REPO_ROOT / "consumers" / "consumers.toml"
-DEFAULT_CONSUMERS_DIR = REPO_ROOT / "consumers"
-DEFAULT_REGISTRY = REPO_ROOT / "registry"
 
 # What --bare keeps of an index entry: its identity and its source. Every setting, `find`
 # and `repositories` included, is dropped, so a dependency is found only under its own name
@@ -284,42 +283,14 @@ def load_toml_file(path: Path) -> dict[str, Any]:
         raise RunnerError(f"invalid TOML in {path}: {exc}") from exc
 
 
-def load_consumers(consumers_path: Path) -> dict[str, dict[str, Any]]:
-    if not consumers_path.exists():
-        return {}
-    data = load_toml_file(consumers_path)
-    consumers = data.get("consumers", {})
-    if not isinstance(consumers, dict):
-        raise RunnerError(f"{consumers_path} must define a [consumers.*] table")
-    for name, entry in consumers.items():
-        if not isinstance(entry, dict):
-            continue
-        own = entry.get("timeout")
-        if own is not None and (not isinstance(own, int) or isinstance(own, bool) or own < 1):
-            raise RunnerError(
-                f"{consumers_path}: consumers.{name}.timeout must be a positive number of seconds"
-            )
-        deps = entry.get("deps")
-        if deps is not None and (
-            not isinstance(deps, list) or not all(isinstance(d, str) and d for d in deps)
-        ):
-            raise RunnerError(
-                f"{consumers_path}: consumers.{name}.deps must be an array of package names"
-            )
-    return consumers
-
-
-def load_registry_index(registry_dir: Path | None) -> dict[str, dict[str, Any]]:
-    """The index entries of a registry folder, by name."""
-    packages: dict[str, dict[str, Any]] = {}
-    if registry_dir is None or not registry_dir.is_dir():
-        return packages
-    for toml_path in sorted(registry_dir.rglob("*.toml")):
-        data = load_toml_file(toml_path)
-        name = data.get("name")
-        if isinstance(name, str) and name:
-            packages[name] = data
-    return packages
+def load_packages(root: Path) -> dict[str, library.Version]:
+    """Every version of the index below `root`, by its label: `fmt` is the newest one of fmt,
+    `fmt@11.2.0` another."""
+    try:
+        return {found.label(version): version
+                for found in library.load_index(root).values() for version in reversed(found.versions)}
+    except library.BadIndex as error:
+        raise RunnerError(str(error)) from error
 
 
 def entry_source(entry: dict[str, Any]) -> dict[str, Any]:
@@ -342,86 +313,25 @@ def entry_build(entry: dict[str, Any]) -> str:
     return str(entry.get("build", "cmake"))
 
 
-def prepare_bare_registry(source_registry: Path | None, dest_dir: Path) -> int:
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    if source_registry is None or not source_registry.is_dir():
-        return 0
-    count = 0
-    for toml_path in sorted(source_registry.rglob("*.toml")):
-        rel = toml_path.relative_to(source_registry)
-        out_path = dest_dir / rel
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        data = load_toml_file(toml_path)
-        if isinstance(data.get("name"), str) and data["name"]:
-            stripped = {k: v for k, v in data.items() if k in BARE_ALLOWED_KEYS}
-            out_path.write_text(dump_toml(stripped), encoding="utf-8")
-            count += 1
-        else:
-            shutil.copy2(toml_path, out_path)
-    return count
-
-
-def prepare_deps_registry(source_registry: Path | None, dest_dir: Path, name: str) -> Path:
-    """The whole index, but `name`'s entry keeps only its identity and source."""
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    if source_registry is None:
-        return dest_dir
-    for toml_path in sorted(source_registry.rglob("*.toml")):
-        out_path = dest_dir / toml_path.relative_to(source_registry)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        data = load_toml_file(toml_path)
-        if data.get("name") == name:
-            stripped = {k: v for k, v in data.items() if k in BARE_ALLOWED_KEYS}
-            out_path.write_text(dump_toml(stripped), encoding="utf-8")
-        else:
-            shutil.copy2(toml_path, out_path)
+def stripped_index(packages: dict[str, library.Version], dest_dir: Path, only: str | None = None) -> Path:
+    """The newest version of every library as an index in `dest_dir`; the entries, or that of `only`
+    alone, keep their identity and source and nothing else."""
+    for label, version in packages.items():
+        if "@" in label:
+            continue
+        entry = version.entry
+        if only in (None, label):
+            entry = {k: v for k, v in entry.items() if k in BARE_ALLOWED_KEYS}
+        own = {k: v for k, v in entry.items() if k in library.OF_VERSION}
+        folder = dest_dir / "libraries" / label
+        (folder / "versions" / "one").mkdir(parents=True, exist_ok=True)
+        common = {k: v for k, v in entry.items() if k not in own and k not in ("patches", "files")}
+        (folder / "library.toml").write_text(dump_toml(common), encoding="utf-8")
+        (folder / "versions" / "one" / "source.toml").write_text(dump_toml(own), encoding="utf-8")
+        for changes in ("patches", "files"):
+            if (version.folder / changes).is_dir():
+                shutil.copytree(version.folder / changes, folder / "versions" / "one" / changes, dirs_exist_ok=True)
     return dest_dir
-
-
-def render_consumer_from_entry(entry: dict[str, Any]) -> str:
-    lines: list[str] = []
-    for define in entry.get("defines", []):
-        lines.append(f"#define {define}")
-    for inc in entry.get("includes", []):
-        lines.append(f"#include {inc}")
-    extern_c = entry.get("extern_c_includes", [])
-    if extern_c:
-        lines.append('extern "C" {')
-        for inc in extern_c:
-            lines.append(f"#include {inc}")
-        lines.append("}")
-    if lines:
-        lines.append("")
-    body = str(entry.get("use", "return 0;")).strip("\n")
-    lines.append("int main() {")
-    for body_line in body.splitlines():
-        lines.append(f"    {body_line}" if body_line.strip() else "")
-    lines.append("}")
-    return "\n".join(lines) + "\n"
-
-
-def resolve_consumer_source(
-    name: str,
-    consumers_data: dict[str, dict[str, Any]],
-    consumers_dir: Path,
-) -> tuple[str, str] | None:
-    """The file of `name`'s consumer program in its project, and its text. A consumer that is a
-    folder is a CMake project of its own: create_scratch_project copies all of it."""
-    cmake_file = consumers_dir / name / "CMakeLists.txt"
-    if cmake_file.is_file():
-        return ("CMakeLists.txt", cmake_file.read_text(encoding="utf-8"))
-    cpp_file = consumers_dir / f"{name}.cpp"
-    if cpp_file.is_file():
-        return ("src/main.cpp", cpp_file.read_text(encoding="utf-8"))
-    c_file = consumers_dir / f"{name}.c"
-    if c_file.is_file():
-        return ("src/main.c", c_file.read_text(encoding="utf-8"))
-    entry = consumers_data.get(name)
-    if isinstance(entry, dict) and (
-        entry.get("includes") or entry.get("extern_c_includes")
-    ):
-        return ("src/main.cpp", render_consumer_from_entry(entry))
-    return None
 
 
 def save_failure(
@@ -453,13 +363,10 @@ def save_build_logs(build_dir: Path, logs_dir: Path, records: list[dict[str, Any
             shutil.copy2(log, logs_dir / log.name)
 
 
-def library_timeout(default: int, entry: dict[str, Any] | None) -> int:
-    """The per-command timeout for a library: its consumers.toml `timeout` when larger than
-    the default (a build that needs longer on a small machine), 0 (none) when the default is 0."""
-    if default == 0:
-        return 0
-    own = entry.get("timeout", 0) if isinstance(entry, dict) else 0
-    return max(default, own)
+def library_timeout(default: int, example: dict[str, Any]) -> int:
+    """The per-command timeout for a library: its example's `timeout` when larger than the default
+    (a build that needs longer on a small machine), 0 (none) when the default is 0."""
+    return max(default, int(example.get("timeout", 0))) if default else 0
 
 
 def safe_package_name(lib_name: str) -> str:
@@ -467,19 +374,12 @@ def safe_package_name(lib_name: str) -> str:
     return f"corpus-{cleaned or 'lib'}"
 
 
-def create_scratch_project(
-    project_dir: Path,
-    source_relpath: str,
-    source_content: str,
-    folder: Path,
-) -> None:
-    if folder.is_dir():
-        shutil.copytree(folder, project_dir, dirs_exist_ok=True)
-        return
-    project_dir.mkdir(parents=True, exist_ok=True)
-    src_path = project_dir / source_relpath
-    src_path.parent.mkdir(parents=True, exist_ok=True)
-    src_path.write_text(source_content, encoding="utf-8")
+def create_scratch_project(project_dir: Path, example: Path) -> None:
+    """The example as a project: as it is when it is a CMake project of its own, else its files
+    below src/."""
+    whole = (example / "CMakeLists.txt").is_file()
+    shutil.copytree(example, project_dir if whole else project_dir / "src", dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("example.toml"))
 
 
 def build_add_command(
@@ -487,13 +387,14 @@ def build_add_command(
     lib: dict[str, Any],
     *,
     bare: bool,
-    index_packages: dict[str, dict[str, Any]],
+    index_packages: dict[str, library.Version],
 ) -> tuple[list[str], str]:
     name = str(lib["name"])
     if not bare:
         return ([mud_bin, "add", name], "index")
     # Bare: the entry's own source, and nothing else.
-    source = entry_source(index_packages[name])
+    source = entry_source(index_packages[name].entry)
+    name = index_packages[name].entry["name"]
     if "url" in source:
         return ([mud_bin, "add", name, "--url", source["url"], "--sha256", source["sha256"]], "bare")
     return ([mud_bin, "add", name, "--git", source["git"], "--rev", source["rev"]], "bare")
@@ -724,7 +625,7 @@ def load_all_store_entries(store_dir: Path) -> list[tuple[Path, dict[str, Any]]]
 def installed_names(prefix: Path, meta: dict[str, Any]) -> dict[str, list[str]]:
     """What a store entry installed that a project may ask for by name: its pkg-config modules
     (the `.pc` files of its pkg-config folders) and the names directly under its include
-    folder, each sorted. tools/installs.py writes them into registry/installs.txt.
+    folder, each sorted. tools/measured.py writes them into measured/installs.txt.
 
     Without a folder that holds nothing but the package's own header: it has the name of what the
     header is for (trompeloeil's criterion/trompeloeil.hpp), and who looks for criterion/criterion.h
@@ -883,6 +784,7 @@ def collect_store_facts(
                 "optional_not_found": sorted(set(entry_opt_not_found)),
                 "unresolved_requires": sorted(set(entry_unresolved)),
                 "installs": installed_names(meta_path.parent, meta),
+                "targets": [str(target) for target in meta.get("default_targets") or []],
             }
         )
 
@@ -1095,7 +997,7 @@ def render_markdown_table(records: list[dict[str, Any]]) -> str:
             reason = rec.get("reason", "")
             result_label = {
                 "no_cmake": "skipped (no CMake)",
-                "no_consumer": "skipped (no consumer)",
+                "no_example": "skipped (no example)",
                 "wrong_platform": "skipped (other platform)",
                 "slow": "skipped (slow)",
             }.get(reason, f"skipped ({reason})")
@@ -1299,12 +1201,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--only",
         action="append",
         default=[],
-        help="Comma-separated names of the libraries to run.",
+        help="Comma-separated names of the libraries to run, each with @<version> for one that is not the newest.",
     )
     parser.add_argument(
         "--all",
         action="store_true",
-        help="Run every library of the index.",
+        help="Run every library of the index, at its newest version.",
     )
     parser.add_argument(
         "--shard",
@@ -1322,7 +1224,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--bare",
         action="store_true",
-        help="No-recipe mode: stripped registry and git dependencies with no settings.",
+        help="No-recipe mode: an index without settings and git dependencies with none.",
     )
     parser.add_argument(
         "--out",
@@ -1347,19 +1249,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         type=int,
         default=1800,
         help="Per-command timeout in seconds (0 disables; default: 1800). A library's "
-        "`timeout` in consumers.toml raises it for that library.",
-    )
-    parser.add_argument(
-        "--consumers",
-        type=Path,
-        default=DEFAULT_CONSUMERS,
-        help="Path to consumers.toml, beside the consumer programs.",
+        "example.toml raises it for that library.",
     )
     parser.add_argument(
         "--registry",
         type=Path,
         default=None,
-        help="Path to registry/ folder (default: $MUD_REGISTRY or <repo>/registry).",
+        help="An index: a folder that holds libraries/ (default: $MUD_REGISTRY, or this repository).",
     )
     parser.add_argument(
         "--keep-tmp",
@@ -1375,20 +1271,23 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def select_libraries(
-    index_packages: dict[str, dict[str, Any]], only_raw: list[str], every: bool
+    index_packages: dict[str, library.Version], only_raw: list[str], every: bool
 ) -> list[dict[str, Any]]:
     """`--only`'s libraries or, with `--all`, the whole index, in name order."""
     if every:
-        names = sorted(index_packages)
+        names = sorted(label for label in index_packages if "@" not in label)
     else:
         names = sorted({part.strip() for item in only_raw for part in item.split(",") if part.strip()})
         if not names:
             raise RunnerError("name libraries with --only, or take the whole index with --all")
+        # The newest version may be named by its number too.
+        numbered = {f"{version.entry['name']}@{version.version}": label for label, version in index_packages.items()}
+        names = sorted({numbered.get(name, name) for name in names})
         unknown = [name for name in names if name not in index_packages]
         if unknown:
             raise RunnerError(f"not in the index: {', '.join(unknown)}")
     return [
-        {"name": name, "cmake": "yes" if entry_build(index_packages[name]) == "cmake" else "no"} for name in names
+        {"name": name, "cmake": "yes" if entry_build(index_packages[name].entry) == "cmake" else "no"} for name in names
     ]
 
 
@@ -1410,33 +1309,22 @@ def resolve_mud_binary(mud_arg: str | None, dry_run: bool) -> str:
     raise RunnerError(f"mud binary not found or not executable: {mud_arg}")
 
 
-def resolve_registry_dir(registry_arg: Path | None) -> Path | None:
-    if registry_arg is not None:
-        if not registry_arg.is_dir():
-            raise RunnerError(f"--registry is not a directory: {registry_arg}")
-        return registry_arg.resolve()
-    env_reg = os.environ.get("MUD_REGISTRY", "").strip()
-    if env_reg:
-        env_path = Path(env_reg)
-        if not env_path.is_dir():
-            raise RunnerError(f"MUD_REGISTRY is not a directory: {env_reg}")
-        return env_path.resolve()
-    if DEFAULT_REGISTRY.is_dir():
-        return DEFAULT_REGISTRY.resolve()
-    return None
+def resolve_registry_dir(registry_arg: Path | None) -> Path:
+    given = registry_arg or Path(os.environ.get("MUD_REGISTRY", "").strip() or REPO_ROOT)
+    if not (given / "libraries").is_dir():
+        raise RunnerError(f"{given} is no index: it holds no libraries/")
+    return given.resolve()
 
 
 def skip_reason(
     lib: dict[str, Any],
     *,
     bare: bool,
-    index_packages: dict[str, dict[str, Any]],
-    consumers_data: dict[str, dict[str, Any]],
-    consumers_dir: Path,
+    index_packages: dict[str, library.Version],
 ) -> str | None:
     """Why a library is not attempted on this machine, or None."""
     name = str(lib["name"])
-    entry = index_packages[name]
+    entry = index_packages[name].entry
     if bare and entry_build(entry) != "cmake":
         return "no_cmake"
     if bare and name in BARE_SLOW:
@@ -1446,8 +1334,8 @@ def skip_reason(
         current = "windows" if IS_WINDOWS else "macos" if sys.platform == "darwin" else "linux"
         if current not in entry["systems"]:
             return "wrong_platform"
-    if resolve_consumer_source(name, consumers_data, consumers_dir) is None:
-        return "no_consumer"
+    if library.program(index_packages[name].example) is None:
+        return "no_example"
     return None
 
 
@@ -1536,7 +1424,7 @@ NO_DEFAULT_TARGET = "has no default target to link"
 def attribute_settings(
     name: str,
     entry: dict[str, Any],
-    consumer_entry: dict[str, Any] | None,
+    example: dict[str, Any],
     first: dict[str, Any],
     *,
     proj_dir: Path,
@@ -1549,7 +1437,7 @@ def attribute_settings(
     """After a library failed with no settings: which settings of its index entry it needs.
 
     In order, each a rebuild of the project with the library's manifest entry changed:
-    1. its entry's `targets`, or the consumer's target when it has none and mud said it
+    1. its entry's `targets`, or its example's `target` when it has none and mud said it
        cannot choose one: `target` when that is enough;
     2. its entry's settings as written, then with that target added, with the index still
        stripped; when that works, each kind of
@@ -1608,13 +1496,13 @@ def attribute_settings(
         return done("fails", [])
 
     targets = list(own.get("targets", []))
-    consumer_target = (consumer_entry or {}).get("target")
+    consumer_target = example.get("target")
     if not targets and NO_DEFAULT_TARGET in first_text and isinstance(consumer_target, str):
         targets = [consumer_target]
     if targets and trial({"targets": targets}, "bare"):
         return done("target", ["targets"])
 
-    # The entry as written, then with the consumer's target where mud could not choose one: a
+    # The entry as written, then with the example's target where mud could not choose one: a
     # find name can bring a target of its own (FindTIFF's TIFF::TIFF) that the build does not export.
     candidates = [dict(own)]
     if targets and own.get("targets") != targets:
@@ -1641,18 +1529,10 @@ def main(argv: list[str] | None = None) -> int:
             raise RunnerError("--timeout must be 0 or more")
         shard = parse_shard(args.shard)
         registry_dir = resolve_registry_dir(args.registry)
-        index_packages = load_registry_index(registry_dir)
-        consumers_data = load_consumers(args.consumers)
-        consumers_dir = args.consumers.parent
+        index_packages = load_packages(registry_dir)
 
         def reason_of(lib: dict[str, Any]) -> str | None:
-            return skip_reason(
-                lib,
-                bare=args.bare,
-                index_packages=index_packages,
-                consumers_data=consumers_data,
-                consumers_dir=consumers_dir,
-            )
+            return skip_reason(lib, bare=args.bare, index_packages=index_packages)
 
         selected = select_libraries(index_packages, args.only, args.all)
         selected = shard_libraries(
@@ -1688,18 +1568,8 @@ def main(argv: list[str] | None = None) -> int:
         mud_env["NO_COLOR"] = "1"
 
         if args.bare:
-            bare_registry_dir = tmp_root / "bare-registry"
-            stripped_count = prepare_bare_registry(registry_dir, bare_registry_dir)
-            mud_env["MUD_REGISTRY"] = str(bare_registry_dir)
-            if registry_dir is None:
-                sys.stderr.write(
-                    "warning: registry/ directory not found; using empty bare registry\n"
-                )
-            elif args.dry_run:
-                sys.stderr.write(
-                    f"[dry-run] prepared bare registry ({stripped_count} entries) at {bare_registry_dir}\n"
-                )
-        elif registry_dir is not None:
+            mud_env["MUD_REGISTRY"] = str(stripped_index(index_packages, tmp_root / "bare-index"))
+        else:
             mud_env["MUD_REGISTRY"] = str(registry_dir)
 
         if args.dry_run:
@@ -1716,10 +1586,13 @@ def main(argv: list[str] | None = None) -> int:
         for lib in selected:
             name = str(lib["name"])
             cmake_status = str(lib.get("cmake", "no"))
-            entry = index_packages[name]
+            version = index_packages[name]
+            entry = version.entry
 
             base_record: dict[str, Any] = {
                 "name": name,
+                "library": entry["name"],
+                "version": version.version,
                 "cmake": cmake_status,
                 "build": entry_build(entry),
                 "mode": "bare" if args.bare else "default",
@@ -1750,16 +1623,14 @@ def main(argv: list[str] | None = None) -> int:
                 records.append(base_record)
                 continue
 
-            consumer = resolve_consumer_source(name, consumers_data, consumers_dir)
-            assert consumer is not None
-            source_relpath, source_content = consumer
-            timeout = library_timeout(args.timeout, consumers_data.get(name))
-            proj_dir = projects_dir / name
-            create_scratch_project(
-                proj_dir, source_relpath, source_content, consumers_dir / name
-            )
+            main_file = library.program(version.example)
+            assert main_file is not None and version.example is not None
+            example = library.example_settings(version.example)
+            timeout = library_timeout(args.timeout, example)
+            proj_dir = projects_dir / name.replace("@", "-")
+            create_scratch_project(proj_dir, version.example)
 
-            # A consumer that is a CMake project comes with its mud.toml.
+            # An example that is a CMake project comes with its mud.toml.
             init_cmds = (
                 []
                 if (proj_dir / "mud.toml").exists()
@@ -1768,13 +1639,7 @@ def main(argv: list[str] | None = None) -> int:
             add_cmd, dep_mode = build_add_command(
                 mud_bin, lib, bare=args.bare, index_packages=index_packages
             )
-            consumer_entry = consumers_data.get(name)
-            extra_deps = (
-                list(consumer_entry.get("deps", []))
-                if isinstance(consumer_entry, dict)
-                else []
-            )
-            extra_add_cmds = [[mud_bin, "add", dep] for dep in extra_deps]
+            extra_add_cmds = [[mud_bin, "add", dep] for dep in example.get("deps", [])]
             build_cmd = [mud_bin, "build"]
             if args.jobs is not None:
                 build_cmd.extend(["-j", str(args.jobs)])
@@ -1806,7 +1671,7 @@ def main(argv: list[str] | None = None) -> int:
             disk = DiskWatch(tmp_root)
             first = run_stages([("init", cmd) for cmd in init_cmds], proj_dir, mud_env, timeout, label)
             if first["failed_stage"] is None:
-                if source_relpath == "src/main.c":
+                if main_file[0] == "src/main.c":
                     starter_cpp = proj_dir / "src" / "main.cpp"
                     if starter_cpp.exists():
                         starter_cpp.unlink()
@@ -1844,7 +1709,7 @@ def main(argv: list[str] | None = None) -> int:
                 system_paths,
                 opt_refusals,
                 entry_records,
-            ) = collect_store_facts(store_dir, before_meta, name, lock_packages)
+            ) = collect_store_facts(store_dir, before_meta, entry["name"], lock_packages)
 
             new_hooks = sorted(snapshot_hook_dirs(build_dir) - before_hooks)
             hook_refusals = inspect_hook_dirs_for_refusals(new_hooks)
@@ -1900,12 +1765,12 @@ def main(argv: list[str] | None = None) -> int:
                     sys.stderr.write(f"{label}: finding the settings it needs...\n")
                     deps_env = dict(mud_env)
                     deps_env["MUD_REGISTRY"] = str(
-                        prepare_deps_registry(registry_dir, tmp_root / f"deps-registry-{name}", name)
+                        stripped_index(index_packages, tmp_root / f"deps-index-{name}", only=name)
                     )
                     base_record["settings"] = attribute_settings(
                         name,
                         entry,
-                        consumers_data.get(name),
+                        example,
                         first,
                         proj_dir=proj_dir,
                         bare_env=mud_env,

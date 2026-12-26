@@ -1,2 +1,5 @@
-# LF on every system: installs.txt and the entries are compared byte for byte.
+# LF on every system: the files are compared byte for byte.
 * text=auto eol=lf
+# The bytes as they are committed: they have to fit the source they change.
+libraries/*/versions/*/patches/** -text
+libraries/*/versions/*/files/** -text

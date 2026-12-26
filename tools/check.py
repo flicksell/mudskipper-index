@@ -3,32 +3,30 @@
 
   python3 tools/check.py
 
-For each registry/<name>.toml: that it parses, that its name is the file's, that its source is
-pinned, that it says at most MAX_LINES lines or why it needs more, that it has a program in
-consumers/ and a note in notes/ with a description, a licence, categories and links that lead
-somewhere, and that its row in registry/installs.txt is of its version. Prints every problem; exits 1 when there is one.
+For each folder of libraries/: that library.toml and each source.toml parse and fit together, that
+the folder is named after the library's name and each version's after its version, that the
+description, the licence and the categories are there, that the source is pinned, that library.toml
+with its newest version says at most MAX_LINES lines or why it needs more, that there is an example,
+that a patch says why it is there, and that the links of its notes lead somewhere. Prints every
+problem; exits 1 when there is one.
 
-`mud` itself checks every other rule of an entry when the build of a pull request loads it.
+`mud` itself checks every other rule when the build of a pull request loads the index.
 """
 
 from __future__ import annotations
 
-import json
 import re
 import sys
-import tomllib
 from pathlib import Path
 from typing import Any
 
-import corpus
-import installs
+import library
 
 ROOT = Path(__file__).resolve().parent.parent
 
 NAME = re.compile(r"[a-z0-9][a-z0-9_.+-]*")
-VERSION = re.compile(r"\d+(\.\d+){0,3}")
 
-# Lines of an entry that say something: not blank, not a comment.
+# Lines of a library that say something: not blank, not a comment.
 MAX_LINES = 40
 REASON = "# Long because: "
 
@@ -38,124 +36,156 @@ CATEGORIES = [
     "Images", "Logging", "Math", "Networking", "Scripting", "Serialization", "Testing", "Text and formats",
     "User interface", "Utilities", "Web",
 ]
+# What a library's folder holds, and a version's.
+OF_LIBRARY = {"library.toml", "notes.md", "example", "versions"}
+OF_VERSION = {"source.toml", "notes.md", "example", "patches", "files"}
+# How a problem begins that names the file it is in.
+PATHS = ("library.toml", "notes.md", "example", "versions")
+EXAMPLE_KEYS = {"deps": list, "timeout": int, "target": str}
 
 
-def entry_problems(name: str, text: str) -> list[str]:
-    try:
-        entry = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
-        return [f"does not parse: {error}"]
-    found = []
-    if not NAME.fullmatch(name):
-        found.append("the file's name is not lower-case letters, digits and `_ . + -`")
-    if entry.get("name") != name:
-        found.append(f"`name` is {entry.get('name')!r}, not {name!r}")
-    if not VERSION.fullmatch(str(entry.get("version", ""))):
-        found.append("`version` is not one to four numbers with dots between them")
-    if ("git" in entry) == ("url" in entry):
-        found.append("needs either `git` with `rev`, or `url` with `sha256`")
-    elif "git" in entry and not re.fullmatch(r"[0-9a-f]{40}", str(entry.get("rev", ""))):
-        found.append("`rev` is not a full commit of 40 hexadecimal characters")
-    elif "url" in entry and not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256", ""))):
-        found.append("`sha256` is not 64 hexadecimal characters")
-    lines = [line.strip() for line in text.splitlines()]
-    said = sum(1 for line in lines if line and not line.startswith("#"))
-    reason = any(line.startswith(REASON) and line != REASON.strip() for line in lines)
-    if said > MAX_LINES and not reason:
-        found.append(f"{said} lines, more than {MAX_LINES}: shorten it, or begin it with `{REASON}<why>`")
-    if said <= MAX_LINES and reason:
-        found.append(f"{said} lines need no `{REASON.strip()}` line")
-    return found
+def said(text: str) -> int:
+    """The lines of a file that are neither blank nor a comment."""
+    return sum(1 for line in map(str.strip, text.splitlines()) if line and not line.startswith("#"))
 
 
-def note_problems(text: str) -> list[str]:
-    head = re.match(r"---\n(.*?)\n---(\n|$)", text, re.S)
-    if not head:
-        return ["does not begin with a block between two `---` lines"]
-    fields: dict[str, str] = {}
-    found = []
-    for line in head[1].splitlines():
-        key, colon, value = line.partition(": ")
-        try:
-            fields[key] = json.loads(value) if value.startswith('"') else value.strip()
-        except json.JSONDecodeError:
-            colon = ""
-        if not colon or not fields.get(key):
-            found.append(f"cannot read `{line}`")
-    found += [f"has no `{key}`" for key in ("description", "licence", "categories") if not fields.get(key)]
-    if len(fields.get("description", "")) > DESCRIPTION_LENGTH:
+def about_problems(about: dict[str, Any]) -> list[str]:
+    found = [f"has no `{key}`" for key in ("description", "licence", "categories") if not about.get(key)]
+    for key in ("title", "description", "licence", "homepage", "documentation"):
+        if key in about and (not isinstance(about[key], str) or "\n" in about[key]):
+            found.append(f"`{key}` is not one line of text")
+    if len(str(about.get("description", ""))) > DESCRIPTION_LENGTH:
         found.append(f"the description is longer than {DESCRIPTION_LENGTH} characters")
-    categories = [part.strip() for part in fields.get("categories", "").split(",") if part.strip()]
+    categories = about.get("categories", [])
+    if not isinstance(categories, list):
+        return [*found, "`categories` is not an array"]
     if len(categories) > 3:
         found.append("more than three categories")
-    found += [f"no category `{one}`; there are: {', '.join(CATEGORIES)}" for one in categories if one not in CATEGORIES]
-    return found
+    return found + [f"no category `{one}`; there are: {', '.join(CATEGORIES)}" for one in categories
+                    if one not in CATEGORIES]
 
 
-def link_problems(text: str, root: Path) -> list[str]:
-    """The relative links of a note, written as from registry/, that lead to no file of the index."""
+def source_problems(entry: dict[str, Any]) -> list[str]:
+    if ("git" in entry) == ("url" in entry):
+        return ["needs either `git` with `rev`, or `url` with `sha256`"]
+    if "git" in entry and not re.fullmatch(r"[0-9a-f]{40}", str(entry.get("rev", ""))):
+        return ["`rev` is not a full commit of 40 hexadecimal characters"]
+    if "url" in entry and not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256", ""))):
+        return ["`sha256` is not 64 hexadecimal characters"]
+    return []
+
+
+def length_problems(common: str, own: str) -> list[str]:
+    lines, reason = said(common) + said(own), any(
+        line.startswith(REASON) and line.strip() != REASON.strip() for line in common.splitlines())
+    if lines > MAX_LINES and not reason:
+        return [f"{lines} lines with its newest version, more than {MAX_LINES}: shorten it, or begin it with "
+                f"`{REASON}<why>`"]
+    if lines <= MAX_LINES and reason:
+        return [f"{lines} lines need no `{REASON.strip()}` line"]
+    return []
+
+
+def link_problems(note: Path, root: Path) -> list[str]:
+    """The relative links of a note that lead to nothing in the index."""
     found = []
-    for link in re.findall(r"\]\(([^)\s]+)", text):
+    for link in re.findall(r"\]\(([^)\s]+)", note.read_text(encoding="utf-8")):
         path = link.partition("#")[0]
         if not path or re.match(r"[a-z][a-z0-9+.-]*:", link):
             continue
-        target = (root / "registry" / path).resolve()
+        target = (note.parent / path).resolve()
         if not target.is_relative_to(root.resolve()) or not target.exists():
-            found.append(f"the link `{link}` leads to no file of this repository")
+            found.append(f"the link `{link}` leads to nothing in this repository")
     return found
 
 
-def consumer_names(folder: Path, tables: dict[str, Any]) -> set[str]:
-    files = {path.name if path.is_dir() else path.stem for path in folder.iterdir()
-             if path.name != "consumers.toml" and not path.name.startswith(".")}
-    return files | set(tables)
+def example_problems(example: Path) -> list[str]:
+    found = [] if library.program(example) else ["holds no main.cpp, main.c or CMakeLists.txt"]
+    for key, value in library.example_settings(example).items():
+        if not isinstance(value, EXAMPLE_KEYS.get(key, ())):
+            found.append(f"example.toml: `{key}` is no key of an example, or of another type")
+    return found
+
+
+def patch_problems(patch: Path) -> list[str]:
+    if patch.suffix != ".patch" or not patch.is_file():
+        return ["is not a file that ends in .patch"]
+    try:
+        text = patch.read_bytes().decode("utf-8")
+    except UnicodeDecodeError:
+        return ["is not text"]
+    head = re.split(r"^(?:diff --git |--- )", text, maxsplit=1, flags=re.M)
+    if len(head) < 2:
+        return ["holds no change"]
+    if not re.search(r"^Upstream: \S", head[0], re.M) or not re.search(r"^(?!Upstream: )\S", head[0], re.M):
+        return ["does not begin with a line that says why, and one `Upstream: <where it was sent, or why not>`"]
+    return []
+
+
+def folder_problems(folder: Path, known: set[str]) -> list[str]:
+    return [f"{path.name}: not something this folder holds" for path in sorted(folder.iterdir())
+            if path.name not in known and not path.name.startswith(".")]
+
+
+def library_problems(folder: Path, root: Path) -> tuple[str, list[str]]:
+    """The name a folder's library gives itself, and what is wrong with it, by file."""
+    if not (folder / "library.toml").is_file():
+        return "", ["holds no library.toml"]
+    found = folder_problems(folder, OF_LIBRARY)
+    try:
+        read = library.load_library(folder)
+    except library.BadIndex as error:
+        return "", [*found, str(error).removeprefix(f"{folder}/")]
+    say = found.append
+    if not NAME.fullmatch(read.name):
+        say("library.toml: `name` is not lower-case letters, digits and `_ . + -`")
+    if folder.name != read.name:
+        say(f"library.toml: `name` is {read.name!r}, but the folder is named {folder.name!r}")
+    found += [f"library.toml: {problem}" for problem in about_problems(read.about)]
+    found += [f"library.toml: {problem}" for problem in length_problems(
+        (folder / "library.toml").read_text(encoding="utf-8"),
+        (read.newest.folder / "source.toml").read_text(encoding="utf-8"))]
+    for version in read.versions:
+        own = f"versions/{version.folder.name}"
+        found += [f"{own}: {problem}" for problem in folder_problems(version.folder, OF_VERSION)]
+        if version.folder.name != version.version:
+            say(f"{own}/source.toml: `version` is {version.version!r}, but the folder is named "
+                f"{version.folder.name!r}")
+        found += [f"{own}/source.toml: {problem}" for problem in source_problems(version.entry)]
+        if version.example is None:
+            say(f"{own}: no example/, of the library or of the version")
+        if (version.folder / "patches").is_dir():
+            found += [f"{own}/patches/{patch.name}: {problem}"
+                      for patch in sorted((version.folder / "patches").iterdir()) for problem in patch_problems(patch)]
+        found += [f"{own}/files/{path.relative_to(version.folder / 'files')}: a symbolic link"
+                  for path in sorted((version.folder / "files").rglob("*")) if path.is_symlink()]
+    for example in sorted({version.example for version in read.versions if version.example}):
+        try:
+            found += [f"{example.relative_to(folder)}: {problem}" for problem in example_problems(example)]
+        except library.BadIndex as error:
+            say(str(error).removeprefix(f"{folder}/"))
+    for note in sorted([folder / "notes.md", *folder.glob("versions/*/notes.md")]):
+        if note.is_file():
+            found += [f"{note.relative_to(folder)}: {problem}" for problem in link_problems(note, root)]
+    return read.name, found
 
 
 def problems(root: Path) -> list[str]:
-    registry, notes, consumers = root / "registry", root / "notes", root / "consumers"
-    found = []
-    names = {path.stem for path in registry.glob("*.toml")}
-    if not names:
-        found.append("registry: holds no entries")
-    for path in sorted(registry.iterdir()):
-        if not path.name.startswith(".") and path.suffix != ".toml" and path.name != "installs.txt":
-            found.append(f"registry/{path.name}: neither an entry nor installs.txt")
-
-    try:
-        tables = corpus.load_consumers(consumers / "consumers.toml")
-    except corpus.RunnerError as error:
-        tables = {}
-        found.append(f"consumers/consumers.toml: {error}")
-    versions = {}
-    for name in sorted(names):
-        text = (registry / f"{name}.toml").read_text(encoding="utf-8")
-        found += [f"registry/{name}.toml: {problem}" for problem in entry_problems(name, text)]
-        try:
-            versions[name] = str(tomllib.loads(text).get("version", ""))
-        except tomllib.TOMLDecodeError:
-            pass
-        if corpus.resolve_consumer_source(name, tables, consumers) is None:
-            found.append(f"registry/{name}.toml: no program in consumers/{name}.cpp, consumers/{name}.c "
-                         f"or [consumers.{name}] of consumers/consumers.toml")
-        note = notes / f"{name}.md"
-        if note.is_file():
-            text = note.read_text(encoding="utf-8")
-            found += [f"notes/{name}.md: {problem}" for problem in note_problems(text) + link_problems(text, root)]
-        else:
-            found.append(f"registry/{name}.toml: no note in notes/{name}.md")
-
-    for name in sorted(consumer_names(consumers, tables) - names):
-        found.append(f"consumers: `{name}` is no entry of the index")
-    for path in sorted(notes.iterdir()):
-        if path.suffix != ".md" or path.stem not in names:
-            found.append(f"notes/{path.name}: `{path.stem}` is no entry of the index")
-
-    for name, (version, _) in installs.read_table(registry / "installs.txt").items():
-        if name not in names:
-            found.append(f"registry/installs.txt: `{name}` is no entry of the index")
-        elif name in versions and versions[name] != version:
-            found.append(f"registry/installs.txt: {name} {version}, but the entry is {versions[name]}: "
-                         "run tools/installs.py with the results of its build, or remove the row")
+    found, folders = [], {}
+    for folder in sorted((root / "libraries").iterdir()):
+        if folder.name.startswith("."):
+            continue
+        where = f"libraries/{folder.name}"
+        if not folder.is_dir():
+            found.append(f"{where}: not the folder of a library")
+            continue
+        name, wrong = library_problems(folder, root)
+        found += [f"{where}{'/' if problem.startswith(PATHS) else ': '}{problem}" for problem in wrong]
+        if name and name in folders:
+            found.append(f"{where}/library.toml: `{name}` is the name of libraries/{folders[name]} too")
+        folders.setdefault(name, folder.name)
+    if not folders:
+        found.append("libraries: holds no library")
     return found
 
 
@@ -163,7 +193,8 @@ def main() -> int:
     found = problems(ROOT)
     for problem in found:
         print(problem)
-    print(f"{len(list((ROOT / 'registry').glob('*.toml')))} entries, {len(found)} problems")
+    print(f"{len(list((ROOT / 'libraries').glob('*/library.toml')))} libraries, "
+          f"{len(list((ROOT / 'libraries').glob('*/versions/*/source.toml')))} versions, {len(found)} problems")
     return 1 if found else 0
 
 

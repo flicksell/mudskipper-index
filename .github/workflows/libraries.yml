@@ -1,7 +1,7 @@
 name: Libraries
 
-# Called by build.yml and corpus.yml, once for each system: builds mud there, then the libraries,
-# each with its program from consumers/.
+# Called by build.yml, main.yml and corpus.yml, once for each system: builds mud there, then the
+# libraries, each with its example.
 on:
   workflow_call:
     inputs:

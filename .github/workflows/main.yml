@@ -1,7 +1,8 @@
 name: Main
 
-# On each push to main: the check, then a word to the site, which is made from this repository. No
-# pull request starts this workflow, so that none can reach the secret.
+# On each push to main: the check, a word to the site, which is made from this repository, and a build
+# of what the push changed, whose results go into measured/. No pull request starts this workflow, so
+# that none can reach the secret or the token that writes.
 on:
   push:
     branches: [main]
@@ -28,3 +29,67 @@ jobs:
         run: |
           if [ -z "${GH_TOKEN}" ]; then echo "No SITE_DISPATCH_TOKEN: nothing sent."; exit 0; fi
           gh api --method POST repos/mudbuild/mudbuild.github.io/dispatches -f event_type=sources-changed
+
+  plan:
+    name: Find what to build
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: plan
+        name: Find what the push changed
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          matrix="$(python3 tools/plan.py change --base "${BASE}" --out plan.json)"
+          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+          cat plan.json
+
+  build:
+    name: ${{ matrix.label }}
+    needs: plan
+    if: needs.plan.outputs.matrix != ''
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    uses: ./.github/workflows/libraries.yml
+    with:
+      system: ${{ matrix.system }}
+      os: ${{ matrix.os }}
+      container: ${{ matrix.container }}
+      jobs: ${{ toJSON(matrix.jobs) }}
+
+  record:
+    name: Record the results
+    needs: [plan, build]
+    # A job that failed or ran out of time leaves the others' results.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.matrix != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: results-*
+          path: artifacts
+
+      - name: Merge the results of each system
+        run: |
+          for system in linux windows macos; do
+            if compgen -G "artifacts/results-${system}-*/results.json" > /dev/null; then
+              python3 tools/corpus.py --merge artifacts/results-"${system}"-* --out "merged/${system}"
+            fi
+          done
+
+      - name: Write measured/ and push it
+        run: bash tools/record.sh merged
