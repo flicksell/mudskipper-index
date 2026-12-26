@@ -49,8 +49,8 @@ The example of a library includes its headers and calls it. A library works on a
 
 | System | Build and run | Fail | Not for this system | Not tested yet |
 |---|---:|---|---:|---:|
-| Linux, GNU 13.3.0 | 372 | 1: pybind11 | 6 | 2 |
-| Windows, MSVC 19.52.37032.0 | 358 | 2: pybind11, qtdeclarative | 20 | 1 |
+| Linux, GNU 13.3.0 | 374 | 1: pybind11 | 6 | 0 |
+| Windows, MSVC 19.52.37032.0 | 359 | 2: pybind11, qtdeclarative | 20 | 0 |
 | macOS, AppleClang 17.0.0 | 365 | 3: cairo, jemalloc, pybind11 | 11 | 2 |
 <!-- /numbers -->
 
