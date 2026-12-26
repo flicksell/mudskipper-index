@@ -52,10 +52,11 @@ def commit_of(url: str, tag: str) -> str:
 def version_of(tag: str) -> str:
     """The numbers of a tag, with one of `.`, `_` and `-` between them, and what follows of them. The
     2 of `bzip2-1.0.8` is the name's."""
-    found = re.search(r"(?:(?<![A-Za-z0-9])|(?<=[vV]))\d+(?:[._-]\d+){0,3}(?:[a-z](?![a-zA-Z]))?(?:-(?:rc|alpha|beta|pre)[0-9.]*)?", tag)
+    found = re.search(r"(?:^|[^A-Za-z0-9])[A-Za-z]?(\d+(?:[._-]\d+){0,3}(?:[a-z](?![a-zA-Z]))?"
+                      r"(?:-(?:rc|alpha|beta|pre)[0-9.]*)?)", tag)
     if not found:
         sys.exit(f"error: the tag `{tag}` holds no version: give it with --version")
-    head, dash, tail = re.match(r"([\d._-]*\d[a-z]?)(-?)([a-z][a-z0-9.]*)?$", found[0]).groups(default="")
+    head, dash, tail = re.match(r"([\d._-]*\d[a-z]?)(-?)([a-z][a-z0-9.]*)?$", found[1]).groups(default="")
     return re.sub(r"[_-]", ".", head) + (dash + tail if tail else "")
 
 
