@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Brings what flicksell/mudskipper holds of the index into this repository.
+
+  tools/import-from-mudskipper <ref> [--notes <ref>] [--from <repository>]
+
+<ref> is a branch or a full commit of that repository. Taken from it:
+
+  registry/                                with its history: every commit that changed the folder
+  tests/corpus/consumers{.toml,/}          as consumers/
+  site/status.json                         as status/status.json
+  site-next/notes/ of the --notes branch   as notes/
+
+They become one commit on top of that history and of the import before it, which is then merged
+into the branch checked out here. So it can be run again: git merges what changed there since
+the last import with what changed here, and a conflict is one like any other (resolve it, run
+`python3 status/update.py`, commit). Nothing is pushed.
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TITLE = "Import the index from mudskipper"
+
+
+def git(*args, check=True, **options):
+    done = subprocess.run(["git", *args], cwd=ROOT, text=True, stdout=subprocess.PIPE, **options)
+    if check and done.returncode:
+        sys.exit(f"error: git {' '.join(args)} failed")
+    return done.stdout.strip() if check else done
+
+
+def fetch(repository, ref):
+    git("fetch", "--quiet", "--no-tags", repository, ref)
+    return git("rev-parse", "FETCH_HEAD^{commit}")
+
+
+def registry_history(commit):
+    """The history of registry/ alone, rewritten with the same authors, dates and messages; the
+    same input always gives the same commits, so a later import continues this one."""
+    source, target = "refs/import/source", "refs/import/registry"
+    git("update-ref", source, commit)
+    git("update-ref", "-d", target)
+    # git takes the first `--` as the end of the options, the second as the end of the revisions.
+    export = subprocess.Popen(
+        ["git", "fast-export", f"--refspec={source}:{target}", "--", source, "--", "registry"],
+        cwd=ROOT, stdout=subprocess.PIPE)
+    git("fast-import", "--quiet", stdin=export.stdout)
+    if export.wait():
+        sys.exit("error: git fast-export failed")
+    tip = git("rev-parse", target)
+    git("update-ref", "-d", source)
+    git("update-ref", "-d", target)
+    if git("rev-parse", f"{tip}:registry") != git("rev-parse", f"{commit}:registry"):
+        sys.exit("error: the rewritten history does not end in the same registry/")
+    return tip
+
+
+def imported_tree(commit, notes):
+    with tempfile.TemporaryDirectory() as folder:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / "index"))
+        for prefix, tree in (("registry/", f"{commit}:registry"), ("notes/", f"{notes}:site-next/notes"),
+                             ("consumers/", f"{commit}:tests/corpus/consumers")):
+            git("read-tree", f"--prefix={prefix}", tree, env=env)
+        for path, blob in (("consumers/consumers.toml", f"{commit}:tests/corpus/consumers.toml"),
+                           ("status/status.json", f"{commit}:site/status.json")):
+            git("update-index", "--add", "--cacheinfo", f"100644,{git('rev-parse', blob)},{path}", env=env)
+        return git("write-tree", env=env)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("ref")
+    parser.add_argument("--notes", default="site-next", metavar="<ref>")
+    parser.add_argument("--from", dest="repository", default="https://github.com/flicksell/mudskipper",
+                        metavar="<repository>")
+    given = parser.parse_args()
+
+    if git("status", "--porcelain", "--untracked-files=no"):
+        sys.exit("error: commit or drop the changes here first")
+    first = git("rev-parse", "--verify", "--quiet", "HEAD", check=False).returncode != 0
+    commit, notes = fetch(given.repository, given.ref), fetch(given.repository, given.notes)
+
+    parents = [registry_history(commit)]
+    if not first:
+        before = git("log", "-1", "--format=%H", f"--grep=^{TITLE} ", "HEAD")
+        if not before:
+            sys.exit("error: no earlier import in this branch to continue")
+        parents.insert(0, before)
+    tree = imported_tree(commit, notes)
+    title = f"{TITLE} {commit[:8]}"
+    imported = git("commit-tree", tree, *(word for parent in parents for word in ("-p", parent)), "-m", title)
+    if first:
+        git("reset", "--hard", "--quiet", imported)
+        print(f"{title}: {imported}")
+        return
+    if git("rev-parse", f"{parents[0]}^{{tree}}") == tree:
+        print("nothing changed since the last import")
+        return
+    if git("merge", "--no-ff", "--no-commit", imported, check=False).returncode:
+        sys.exit("error: resolve the conflicts, run `python3 status/update.py`, and commit")
+    subprocess.run([sys.executable, str(ROOT / "status" / "update.py")], check=True)
+    git("add", "status", "README.md")
+    git("commit", "--quiet", "-m", f"Merge the index of mudskipper {commit[:8]}")
+    print(f"merged {title}: {imported}. Next: python3 tools/check.py, then push")
+
+
+if __name__ == "__main__":
+    main()
