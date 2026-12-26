@@ -36,13 +36,13 @@ A library whose own CMake build works needs no more. Others have a line for each
 Every library has a small program in [consumers/](consumers/) that includes its headers and calls it. A library works on a system when `mud` builds it from source there, together with its dependencies, and that program links and exits with 0. Linux builds run in a bare Ubuntu image, so that a library cannot quietly use one the machine has. The compiler of each system is in the table.
 
 <!-- numbers: written by status/update.py -->
-381 libraries, measured between 2026-12-21 and 2026-12-25:
+381 libraries, measured between 2026-12-21 and 2026-12-26:
 
 | System | Build and run | Fail | Not for this system | Not measured yet |
 |---|---:|---|---:|---:|
 | Linux, GNU 13.3.0 | 374 | 1: pybind11 | 6 | 0 |
-| Windows, MSVC 19.52.37032.0 | 358 | 3: pybind11, qtdeclarative, qtgraphs | 20 | 0 |
-| macOS, AppleClang 17.0.0.17000013 | 366 | 4: cairo, jemalloc, pybind11, qttools | 11 | 0 |
+| Windows, MSVC 19.52.37032.0 | 359 | 2: pybind11, qtdeclarative | 20 | 0 |
+| macOS, AppleClang 17.0.0 | 367 | 3: cairo, jemalloc, pybind11 | 11 | 0 |
 <!-- /numbers -->
 
 A pull request that changes an entry builds it, and the libraries that depend on it, on all three systems. [status/status.json](status/status.json) holds the newest result of each library on each system, with the run it comes from, the compiler, the time and the disk space it took.

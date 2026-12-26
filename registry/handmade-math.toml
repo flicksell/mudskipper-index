@@ -10,5 +10,4 @@ repositories = ["https://github.com/HandmadeMath/Handmade-Math"]
 build = "sources"
 
 [sources]
-include = ["."]
 headers = ["HandmadeMath.h"]
