@@ -1,9 +1,8 @@
 name = "uwebsockets"
-version = "20.81.0"
-
+description = "WebSocket and HTTP server for C++, header-only"
+licence = "Apache-2.0"
+categories = ["Web", "Networking"]
 git = "https://github.com/uNetworking/uWebSockets"
-tag = "v20.81.0"
-rev = "045bbc11ef4f3ec933c112579d3e8922302a798b"
 
 build = "sources"
 

@@ -1,6 +1,5 @@
 name = "manifold"
-version = "4.0.0"
-
+description = "Boolean operations on 3D meshes that stay watertight"
+licence = "Apache-2.0"
+categories = ["Math", "Graphics"]
 git = "https://github.com/elalish/manifold"
-tag = "v4.0.0"
-rev = "2800e3b453e4c16b4c28530d8cdaa6451d423369"

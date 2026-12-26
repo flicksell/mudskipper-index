@@ -1,8 +1,7 @@
 name = "ixwebsocket"
-version = "13.0.0"
-
+description = "WebSocket and HTTP client and server for C++"
+licence = "BSD-3-Clause"
+categories = ["Networking", "Web"]
 git = "https://github.com/machinezone/IXWebSocket"
-tag = "v13.0.0"
-rev = "3d9c87b546f2eb9ac42f4f5d213ea0f191181fe7"
 
 options = { USE_TLS = true }

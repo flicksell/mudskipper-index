@@ -1,9 +1,9 @@
 name = "fmt"
-version = "12.2.1"
-
+description = "Text formatting with the syntax of std::format, checked at compile time"
+licence = "MIT"
+categories = ["Text and formats"]
+documentation = "https://fmt.dev"
 git = "https://github.com/fmtlib/fmt"
-tag = "12.2.1"
-rev = "208219daff58f2a7438f6931cc2ddc358acf33ef"
 
 repositories = ["https://github.com/cppformat/cppformat"]
 

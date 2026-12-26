@@ -1,10 +1,9 @@
 # POSIX systems provide pthreads through the system Threads package.
 name = "pthreads4w"
-version = "3.0.0"
-
+description = "POSIX threads on Windows"
+licence = "Apache-2.0"
+categories = ["Concurrency"]
 git = "https://git.code.sf.net/p/pthreads4w/code"
-tag = "Version-3-0-0-release"
-rev = "07053a521b0a9deb6db2a649cde1f828f2eb1f4f"
 
 systems = ["windows"]
 find = ["PThreads4W", "pthreads"]

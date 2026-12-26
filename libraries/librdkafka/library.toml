@@ -1,9 +1,8 @@
 name = "librdkafka"
-version = "2.16.0"
-
+description = "Apache Kafka producer and consumer in C and C++"
+licence = "BSD-2-Clause"
+categories = ["Networking"]
 git = "https://github.com/confluentinc/librdkafka"
-tag = "v2.16.0"
-rev = "c6c9973cf1b25394c58e0cade13a36f386856f77"
 
 repositories = ["https://github.com/edenhill/librdkafka"]
 

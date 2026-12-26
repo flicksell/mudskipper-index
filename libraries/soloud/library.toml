@@ -1,10 +1,9 @@
 # Upstream has no root CMakeLists.txt; contrib/CMakeLists.txt omits INTERFACE_INCLUDE_DIRECTORIES.
 name = "soloud"
-version = "2020.2.7"
-
+description = "Audio engine for games: mixing, 3D sound, filters"
+licence = "Zlib"
+categories = ["Audio", "Game development"]
 git = "https://github.com/jarikomppa/soloud"
-tag = "RELEASE_20200207"
-rev = "c8e339fdce5c7107bdb3e64bbf707c8fd3449beb"
 
 build = "sources"
 

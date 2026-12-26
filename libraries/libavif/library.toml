@@ -1,9 +1,8 @@
 name = "libavif"
-version = "1.4.2"
-
+description = "Encoder and decoder of AVIF images"
+licence = "BSD-2-Clause"
+categories = ["Images"]
 git = "https://github.com/AOMediaCodec/libavif"
-tag = "v1.4.2"
-rev = "c5240fc79fe5c2407e10afd35f5505ef6333ea49"
 
 aliases = { avif = "libavif::libavif" }
 

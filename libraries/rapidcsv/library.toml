@@ -1,6 +1,5 @@
 name = "rapidcsv"
-version = "9.09"
-
+description = "CSV reader and writer in one C++ header"
+licence = "BSD-3-Clause"
+categories = ["Text and formats"]
 git = "https://github.com/d99kris/rapidcsv"
-tag = "v9.09"
-rev = "2114a1aa0fc29c152717d4660d885a9dc42c10a3"

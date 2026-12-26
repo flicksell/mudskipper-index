@@ -1,6 +1,5 @@
 name = "bitsery"
-version = "5.2.5"
-
+description = "Binary serialization for C++, header-only"
+licence = "MIT"
+categories = ["Serialization"]
 git = "https://github.com/fraillt/bitsery"
-tag = "v5.2.5"
-rev = "9bebfd4911b8ef52c5a67754ccb87a8fd5223414"

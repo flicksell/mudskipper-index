@@ -1,9 +1,8 @@
 name = "proxy-libintl"
-version = "0.5"
-
+description = "Stand-in for libintl that finds the real one at run time"
+licence = "LGPL-2.0-or-later"
+categories = ["Text and formats"]
 git = "https://github.com/frida/proxy-libintl"
-tag = "0.5"
-rev = "33934de09af6a6627eb44e310a8079df009abdbb"
 
 build = "commands"
 

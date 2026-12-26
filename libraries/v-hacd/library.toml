@@ -1,10 +1,9 @@
 # A single-file header; a program defines ENABLE_VHACD_IMPLEMENTATION in one of its files.
 name = "v-hacd"
-version = "4.1.0"
-
+description = "Splits a 3D mesh into convex parts, for collision detection"
+licence = "BSD-3-Clause"
+categories = ["Game development", "Math"]
 git = "https://github.com/kmammou/v-hacd"
-tag = "v4.1.0"
-rev = "22ec20a7f8ea221ab600df869369b9c6a258cb10"
 
 build = "sources"
 

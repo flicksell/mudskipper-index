@@ -1,10 +1,9 @@
 # Files and memory only: opening a URL needs opusurl, which is not built.
 name = "opusfile"
-version = "0.12"
-
+description = "Decodes and seeks in Ogg Opus files"
+licence = "BSD-3-Clause"
+categories = ["Audio"]
 git = "https://github.com/xiph/opusfile"
-tag = "v0.12"
-rev = "a55c164e9891a9326188b7d4d216ec9a88373739"
 
 aliases = { "OpusFile::opusfile" = "opusfile::opusfile" }
 

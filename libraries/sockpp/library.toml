@@ -1,6 +1,5 @@
 name = "sockpp"
-version = "1.0.0"
-
+description = "C++ classes for TCP, UDP and Unix sockets"
+licence = "BSD-3-Clause"
+categories = ["Networking"]
 git = "https://github.com/fpagliughi/sockpp"
-tag = "v1.0.0"
-rev = "e6c4688a576d95f42dd7628cefe68092f6c5cd0f"

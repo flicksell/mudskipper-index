@@ -1,9 +1,8 @@
 name = "eigen"
-version = "5.0.1"
-
+description = "Linear algebra: matrices, vectors, solvers and decompositions, header-only"
+licence = "MPL-2.0"
+categories = ["Math"]
 git = "https://gitlab.com/libeigen/eigen"
-tag = "5.0.1"
-rev = "bc3b39870ecb690a623a3f49149a358b95c5781d"
 
 repositories = [
   "https://github.com/eigenteam/eigen-git-mirror",

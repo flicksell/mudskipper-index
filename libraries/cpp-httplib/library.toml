@@ -1,8 +1,7 @@
 name = "cpp-httplib"
-version = "0.72.0"
-
+description = "HTTP and HTTPS server and client in one header"
+licence = "MIT"
+categories = ["Web", "Networking"]
 git = "https://github.com/yhirose/cpp-httplib"
-tag = "v0.72.0"
-rev = "573302761d94ac186b892938e112fec4e337f6da"
 
 find = ["httplib"]

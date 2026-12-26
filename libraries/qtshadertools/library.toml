@@ -1,9 +1,8 @@
 name = "qtshadertools"
-version = "6.12.1"
-
+description = "Compiles shaders for Qt Quick and Qt's rendering interface"
+licence = "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only OR LicenseRef-Qt-Commercial"
+categories = ["Graphics"]
 git = "https://github.com/qt/qtshadertools"
-tag = "v6.12.1"
-rev = "e727b6e7e5f0f3b33f6472d8fb66dff637ac2cb1"
 
 repositories = ["https://code.qt.io/qt/qtshadertools.git"]
 

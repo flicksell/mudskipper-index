@@ -1,6 +1,5 @@
 name = "tinyply"
-version = "3.0"
-
+description = "Reads and writes PLY mesh files"
+licence = "Unlicense OR BSD-2-Clause"
+categories = ["Graphics"]
 git = "https://github.com/ddiakopoulos/tinyply"
-tag = "3.0"
-rev = "c790160ac281145669179f766c2a2fcbb3bf2143"

@@ -1,9 +1,8 @@
 name = "inih"
-version = "63"
-
+description = "INI file parser in C"
+licence = "BSD-3-Clause"
+categories = ["Text and formats"]
 git = "https://github.com/benhoyt/inih"
-tag = "r63"
-rev = "611ab51f8dd7ec583543815b0de693495045fbf8"
 
 build = "sources"
 

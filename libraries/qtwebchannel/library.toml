@@ -1,9 +1,8 @@
 name = "qtwebchannel"
-version = "6.12.1"
-
+description = "Connects Qt objects to JavaScript in a web page"
+licence = "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only OR LicenseRef-Qt-Commercial"
+categories = ["Web", "User interface"]
 git = "https://github.com/qt/qtwebchannel"
-tag = "v6.12.1"
-rev = "6439e335f47fea1599bde3a3e883304669fa80d6"
 
 repositories = ["https://code.qt.io/qt/qtwebchannel.git"]
 

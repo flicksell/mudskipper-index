@@ -1,8 +1,7 @@
 name = "readline"
-version = "8.3"
-
-url = "https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz"
-sha256 = "fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc"
+description = "Line editing and history for command-line programs (GNU)"
+licence = "GPL-3.0-or-later"
+categories = ["User interface"]
 
 # Not on Windows: no build for Visual C++.
 systems = ["linux", "macos"]

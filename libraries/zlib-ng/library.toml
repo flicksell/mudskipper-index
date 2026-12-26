@@ -1,6 +1,5 @@
 name = "zlib-ng"
-version = "2.3.3"
-
+description = "Fork of zlib with SIMD optimizations"
+licence = "Zlib"
+categories = ["Compression"]
 git = "https://github.com/zlib-ng/zlib-ng"
-tag = "2.3.3"
-rev = "12731092979c6d07f42da27da673a9f6c7b13586"

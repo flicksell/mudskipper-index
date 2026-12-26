@@ -1,8 +1,7 @@
 name = "leptonica"
-version = "1.87.0"
-
+description = "Image processing and analysis in C, for document pages"
+licence = "BSD-2-Clause"
+categories = ["Images"]
 git = "https://github.com/DanBloomberg/leptonica"
-tag = "1.87.0"
-rev = "13275a278eb55b5746e33f95fbf5a2c8f604b3ab"
 
 options = { SW_BUILD = false }

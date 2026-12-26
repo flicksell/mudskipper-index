@@ -1,11 +1,3 @@
----
-description: Windows, input and OpenGL, OpenGL ES and Vulkan contexts
-licence: Zlib
-categories: User interface, Graphics
-documentation: https://www.glfw.org/docs/latest/
-apt: xorg-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev
----
-
 ## What you get
 
 - **On:** on Linux both X11 and Wayland, chosen when the program starts.
@@ -16,9 +8,9 @@ apt: xorg-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev
 
 | For | Add | Set | Built | Note |
 |---|---|---|---|---|
-| A graphical interface | imgui | See [imgui](imgui.toml) | [imgui-app](https://github.com/flicksell/mudskipper/tree/main/examples/imgui-app) | |
-| OpenGL functions | glad | | | [glew](glew.toml) and [libepoxy](libepoxy.toml) are others. |
-| Vulkan | volk | | | Loads the Vulkan driver itself. The headers are [vulkan-headers](vulkan-headers.toml). |
+| A graphical interface | imgui | See [imgui](../imgui) | [imgui-app](https://github.com/flicksell/mudskipper/tree/main/examples/imgui-app) | |
+| OpenGL functions | glad | | | [glew](../glew) and [libepoxy](../libepoxy) are others. |
+| Vulkan | volk | | | Loads the Vulkan driver itself. The headers are [vulkan-headers](../vulkan-headers). |
 | X11 only | | `GLFW_BUILD_WAYLAND = false` | | Then Linux needs no Wayland packages. |
 | Wayland only | | `GLFW_BUILD_X11 = false` | | |
 

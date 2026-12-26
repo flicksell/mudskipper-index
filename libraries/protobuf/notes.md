@@ -1,11 +1,3 @@
----
-description: "Protocol Buffers: Google's data format, its compiler protoc and the C++ runtime"
-licence: BSD-3-Clause
-categories: Serialization
-homepage: https://protobuf.dev
-documentation: https://protobuf.dev/getting-started/cpptutorial/
----
-
 ## What you get
 
 - **On:** `libprotobuf`, the lite runtime, upb and the `protoc` compiler.

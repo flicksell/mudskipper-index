@@ -1,9 +1,8 @@
 name = "opencv"
-version = "5.1.0"
-
+description = "Computer vision: image processing, detection, calibration, video"
+licence = "Apache-2.0"
+categories = ["Images", "Math"]
 git = "https://github.com/opencv/opencv"
-tag = "5.1.0"
-rev = "e4f78fbcf1a773fbed69e14500e8b734963eb585"
 
 targets = ["opencv_core"]
 

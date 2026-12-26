@@ -1,9 +1,8 @@
 name = "opensubdiv"
-version = "3.8.0"
-
+description = "Subdivision surfaces on CPU and GPU, from Pixar"
+licence = "LicenseRef-TOST-1.0"
+categories = ["Graphics"]
 git = "https://github.com/PixarAnimationStudios/OpenSubdiv"
-tag = "v3_8_0"
-rev = "1d90921ea32b9dcae31d30b907cbacefc0c616bf"
 
 targets = ["OpenSubdiv::osdCPU_static"]
 

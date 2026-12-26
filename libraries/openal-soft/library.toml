@@ -1,9 +1,8 @@
 name = "openal-soft"
-version = "1.25.2"
-
-# 11 commits past 1.25.2: the last one builds with MSVC 14.52 (upstream issue 1303).
+description = "The OpenAL 3D audio interface, implemented in software"
+licence = "LGPL-2.0-or-later"
+categories = ["Audio", "Game development"]
 git = "https://github.com/kcat/openal-soft"
-rev = "7f9c6de1162b1d4604b9a2f8bcd6c53021566221"
 
 find = ["OpenAL"]
 

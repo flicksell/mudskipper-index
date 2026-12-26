@@ -1,9 +1,8 @@
 name = "libvorbis"
-version = "1.3.7"
-
+description = "Encoder and decoder of Ogg Vorbis audio"
+licence = "BSD-3-Clause"
+categories = ["Audio"]
 git = "https://github.com/xiph/vorbis"
-tag = "v1.3.7"
-rev = "0657aee69dec8508a0011f47f3b69d7538e9d262"
 
 repositories = ["https://gitlab.xiph.org/xiph/vorbis"]
 

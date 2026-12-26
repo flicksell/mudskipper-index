@@ -1,9 +1,8 @@
 name = "outcome"
-version = "2.2.15"
-
+description = "result and outcome types for errors without exceptions"
+licence = "Apache-2.0 OR BSL-1.0"
+categories = ["Utilities"]
 git = "https://github.com/ned14/outcome"
-tag = "v2.2.15"
-rev = "2db94be7aa1c65115d1942042238317d53ab601c"
 
 build = "sources"
 

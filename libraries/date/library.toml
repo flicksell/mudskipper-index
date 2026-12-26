@@ -1,9 +1,8 @@
 name = "date"
-version = "3.0.6"
-
+description = "Dates, calendars and time zones on top of std::chrono"
+licence = "MIT"
+categories = ["Utilities"]
 git = "https://github.com/HowardHinnant/date"
-tag = "v3.0.6"
-rev = "e4b21c9cdf511d9e633bc95fc09dd8f426582fa3"
 
 targets = ["date::date-tz"]
 options = { BUILD_TZ_LIB = true, USE_SYSTEM_TZ_DB = true }

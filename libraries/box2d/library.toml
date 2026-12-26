@@ -1,6 +1,5 @@
 name = "box2d"
-version = "3.2.0"
-
+description = "2D rigid-body physics for games, in C"
+licence = "MIT"
+categories = ["Game development"]
 git = "https://github.com/erincatto/box2d"
-tag = "v3.2.0"
-rev = "178495ba35695aefe9c321e569d2277f06db3b90"

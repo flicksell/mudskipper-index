@@ -1,9 +1,8 @@
 name = "tmxlite"
-version = "1.4.5"
-
+description = "Loader of maps made with the Tiled editor"
+licence = "Zlib"
+categories = ["Game development"]
 git = "https://github.com/fallahn/tmxlite"
-tag = "v1.4.5"
-rev = "1c85ab885b1c66bbf6f41075f7c1324cec2cefd3"
 
 subdir = "tmxlite"
 

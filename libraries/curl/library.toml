@@ -1,9 +1,10 @@
 name = "curl"
-version = "8.24.0"
-
+description = "Client for HTTP, HTTPS, FTP, SMTP, MQTT and other protocols (libcurl)"
+licence = "curl"
+categories = ["Networking", "Web"]
+homepage = "https://curl.se"
+documentation = "https://curl.se/libcurl/c/"
 git = "https://github.com/curl/curl"
-tag = "curl-8_24_0"
-rev = "e84766b621302deca6061aa5687a24e73bfaabbe"
 
 # Built with OpenSSL, it also exports CURL::OpenSSL_Crypto.
 

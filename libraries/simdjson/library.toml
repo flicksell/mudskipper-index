@@ -1,6 +1,5 @@
 name = "simdjson"
-version = "5.4.1"
-
+description = "JSON parser for C++ that uses SIMD instructions"
+licence = "Apache-2.0 OR MIT"
+categories = ["Serialization"]
 git = "https://github.com/simdjson/simdjson"
-tag = "v5.4.1"
-rev = "e1aec421bdbb6c0c177ba2c7c8ebb353faa11f5b"

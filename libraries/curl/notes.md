@@ -1,11 +1,3 @@
----
-description: Client for HTTP, HTTPS, FTP, SMTP, MQTT and other protocols (libcurl)
-licence: curl
-categories: Networking, Web
-homepage: https://curl.se
-documentation: https://curl.se/libcurl/c/
----
-
 ## What you get
 
 - **On:** libcurl with HTTPS: OpenSSL on Linux and macOS, the system's Schannel on Windows.

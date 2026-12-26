@@ -1,9 +1,8 @@
 name = "wren"
-version = "0.4.0"
-
+description = "Class-based scripting language for embedding"
+licence = "MIT"
+categories = ["Scripting"]
 git = "https://github.com/wren-lang/wren"
-tag = "0.4.0"
-rev = "4a18fc489f9ea3d253b20dd40f4cdad0d6bb40eb"
 
 build = "sources"
 

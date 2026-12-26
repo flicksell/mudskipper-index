@@ -1,10 +1,3 @@
----
-description: Immediate-mode graphical interface for tools and games (Dear ImGui)
-licence: MIT
-categories: User interface, Game development
-documentation: https://github.com/ocornut/imgui/wiki
----
-
 ## What you get
 
 - **On:** the core: widgets, windows, tables, drawing lists, and the demo window.
@@ -17,7 +10,7 @@ documentation: https://github.com/ocornut/imgui/wiki
 | A window with GLFW and OpenGL 3 | glfw | The recipe below | [imgui-app](https://github.com/flicksell/mudskipper/tree/main/examples/imgui-app) | |
 | Plots | implot | | | |
 | 3D plots | implot3d | | | |
-| Node editors | imnodes | | | [imgui-node-editor](imgui-node-editor.toml) is another. |
+| Node editors | imnodes | | | [imgui-node-editor](../imgui-node-editor) is another. |
 | Moving objects in a scene | imguizmo | | | |
 | Dear ImGui with raylib | rlimgui | | | |
 

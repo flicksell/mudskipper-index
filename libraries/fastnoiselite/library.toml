@@ -1,9 +1,8 @@
 name = "fastnoiselite"
-version = "1.1.1"
-
+description = "Noise functions for terrain and textures, in one file"
+licence = "MIT"
+categories = ["Game development", "Math"]
 git = "https://github.com/Auburn/FastNoiseLite"
-tag = "v1.1.1"
-rev = "7ccfbc16eb1c932568f177d63a9ba51d89bbe516"
 
 build = "sources"
 

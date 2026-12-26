@@ -1,6 +1,5 @@
 name = "jsoncons"
-version = "1.10.0"
-
+description = "JSON, CBOR, MessagePack and CSV for C++, with JSONPath and JSON Schema"
+licence = "BSL-1.0"
+categories = ["Serialization"]
 git = "https://github.com/danielaparker/jsoncons"
-tag = "v1.10.0"
-rev = "9e57e421285422d7aeeb5aa7dc839f6a19121ee6"

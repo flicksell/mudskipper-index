@@ -1,9 +1,8 @@
 name = "arrow"
-version = "26.0.1"
-
+description = "Columnar in-memory data format, with readers and computation (Apache Arrow)"
+licence = "Apache-2.0"
+categories = ["Serialization", "Databases"]
 git = "https://github.com/apache/arrow"
-tag = "apache-arrow-26.0.1"
-rev = "9e5d6978e9acf372cc989aaaf94e863fe8582c90"
 
 subdir = "cpp"
 

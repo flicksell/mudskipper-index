@@ -1,9 +1,8 @@
 name = "openblas"
-version = "0.3.34"
-
+description = "BLAS and LAPACK linear algebra routines, tuned per processor"
+licence = "BSD-3-Clause"
+categories = ["Math"]
 git = "https://github.com/OpenMathLib/OpenBLAS"
-tag = "v0.3.34"
-rev = "e0166008be8e466242aa76b2ff75ce3f0fbf574a"
 
 find = ["OpenBLAS", "BLAS", "LAPACK"]
 options = { C_LAPACK = true, NOFORTRAN = true }

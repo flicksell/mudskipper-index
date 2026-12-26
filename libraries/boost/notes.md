@@ -1,11 +1,3 @@
----
-description: "Collection of C++ libraries: containers, strings, files, networking, parsing, math"
-licence: BSL-1.0
-categories: Utilities
-homepage: https://www.boost.org
-documentation: https://www.boost.org/libraries/
----
-
 ## What you get
 
 - **On:** every library of Boost that needs nothing from outside, headers and static libraries.

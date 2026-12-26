@@ -1,14 +1,12 @@
 name = "basis_universal"
-version = "2.50"
-
+description = "Texture codec whose files are transcoded to each GPU's own format"
+licence = "Apache-2.0"
+categories = ["Images", "Graphics"]
 git = "https://github.com/BinomialLLC/basis_universal"
-tag = "v2_50"
-rev = "9bebe16726b3a61c8c213eeee3b7cffb462ef34e"
 
 build = "sources"
 
 [sources]
-# Every file of the encoder but its basisu_wasm_*.cpp.
 files = [
   "encoder/3rdparty/*.cpp", "encoder/basisu_a*.cpp", "encoder/basisu_b*.cpp", "encoder/basisu_c*.cpp",
   "encoder/basisu_d*.cpp", "encoder/basisu_e*.cpp", "encoder/basisu_f*.cpp", "encoder/basisu_g*.cpp",

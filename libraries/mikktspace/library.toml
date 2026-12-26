@@ -1,8 +1,8 @@
 name = "mikktspace"
-version = "2020.3.25"
-
+description = "Tangent vectors for normal maps, as most tools compute them"
+licence = "Zlib"
+categories = ["Graphics"]
 git = "https://github.com/mmikk/MikkTSpace"
-rev = "3e895b49d05ea07e4c2133156cfa94369e19e409"
 
 build = "sources"
 

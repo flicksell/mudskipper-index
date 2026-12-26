@@ -1,8 +1,7 @@
 name = "libdeflate"
-version = "1.27"
-
+description = "DEFLATE, zlib and gzip for whole buffers"
+licence = "MIT"
+categories = ["Compression"]
 git = "https://github.com/ebiggers/libdeflate"
-tag = "v1.27"
-rev = "d168ceba9e89e6db03f463dfb0b05e1cf5dd2cf3"
 
 find = ["Deflate"]

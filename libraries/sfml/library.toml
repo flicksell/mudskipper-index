@@ -1,9 +1,8 @@
 name = "sfml"
-version = "3.1.0"
-
+description = "Windows, 2D graphics, sound and networking in C++"
+licence = "Zlib"
+categories = ["Game development", "Graphics"]
 git = "https://github.com/SFML/SFML"
-tag = "3.1.0"
-rev = "8835b6b955c96fa1ad1278a8dae6f05c4143effc"
 
 # SFMLConfig.cmake looks for the shared libraries unless told otherwise.
 find-variables = { SFML_STATIC_LIBRARIES = true }
@@ -17,7 +16,3 @@ SFML_CONFIGURE_EXTRAS = false
 # The .pc files (installed on Linux) name -lsfml-audio where the static library is sfml-audio-s.
 SFML_INSTALL_PKGCONFIG_FILES = false
 SFML_USE_SYSTEM_DEPS = true
-
-[vendor.sheenbidi]
-git = "https://github.com/Tehreer/SheenBidi"
-rev = "cfe430e7375a7845b679adae9d51dac6deaa8858"

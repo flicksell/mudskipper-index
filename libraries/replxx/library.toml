@@ -1,6 +1,5 @@
 name = "replxx"
-version = "0.0.4"
-
+description = "Line editing with highlighting, hints and UTF-8"
+licence = "BSD-3-Clause"
+categories = ["User interface"]
 git = "https://github.com/AmokHuginnsson/replxx"
-tag = "release-0.0.4"
-rev = "2b248467112cbbc16f63fde38230fd7c7ffc55f1"

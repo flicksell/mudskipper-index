@@ -1,13 +1,3 @@
----
-description: Windows, input, audio and 2D rendering for games and multimedia programs
-licence: Zlib
-categories: User interface, Game development, Audio
-homepage: https://www.libsdl.org
-documentation: https://wiki.libsdl.org/SDL2/FrontPage
-apt: xorg-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libasound2-dev libpulse-dev libudev-dev libdbus-1-dev
-dnf: libX11-devel libXext-devel libXrandr-devel libXcursor-devel libXfixes-devel libXi-devel libXScrnSaver-devel wayland-devel libxkbcommon-devel mesa-libEGL-devel mesa-libGL-devel alsa-lib-devel pulseaudio-libs-devel systemd-devel dbus-devel
----
-
 ## What you get
 
 - **On:** every subsystem of SDL2, and each video and audio driver whose headers the machine has.
@@ -25,7 +15,7 @@ dnf: libX11-devel libXext-devel libXrandr-devel libXcursor-devel libXfixes-devel
 | PipeWire | | | `libpipewire-0.3-dev` on Debian and Ubuntu, before SDL2 is built. |
 | Better audio resampling | libsamplerate | `SDL_LIBSAMPLERATE = true` `SDL_LIBSAMPLERATE_SHARED = false` | |
 | Game controllers over libusb | libusb | `SDL_HIDAPI_LIBUSB = true` | Most controllers work without it. |
-| Networking | | | SDL2_net is not in the mud index. [asio](asio.toml) and [enet](enet.toml) are. |
+| Networking | | | SDL2_net is not in the mud index. [asio](../asio) and [enet](../enet) are. |
 | A new project | sdl3 | | SDL3 takes the place of SDL2, with an API that differs. |
 
 ## Platforms

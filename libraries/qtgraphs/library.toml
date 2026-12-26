@@ -1,9 +1,8 @@
 name = "qtgraphs"
-version = "6.12.1"
-
+description = "2D and 3D graphs for Qt Quick"
+licence = "GPL-3.0-only OR LicenseRef-Qt-Commercial"
+categories = ["User interface"]
 git = "https://github.com/qt/qtgraphs"
-tag = "v6.12.1"
-rev = "61f6e5b230d1e47436692560e55d810905381368"
 
 repositories = ["https://code.qt.io/qt/qtgraphs.git"]
 

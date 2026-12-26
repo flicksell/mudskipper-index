@@ -1,9 +1,8 @@
 name = "usockets"
-version = "0.8.8"
-
+description = "Event loop, sockets and TLS under uWebSockets"
+licence = "Apache-2.0"
+categories = ["Networking"]
 git = "https://github.com/uNetworking/uSockets"
-tag = "v0.8.8"
-rev = "833497e8e0988f7fd8d33cd4f6f36056c68d225d"
 
 build = "sources"
 

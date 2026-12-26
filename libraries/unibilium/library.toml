@@ -1,6 +1,5 @@
 name = "unibilium"
-version = "2.1.4"
-
+description = "Reads terminfo descriptions of terminals"
+licence = "LGPL-3.0-or-later"
+categories = ["User interface"]
 git = "https://github.com/neovim/unibilium"
-tag = "v2.1.4"
-rev = "b0567db6a30898d8b25d206223960a8be2795fa8"

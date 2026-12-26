@@ -4,11 +4,10 @@
 # as gRPC::ssl and gRPC::crypto. Its other submodules are packages of the store (abseil, c-ares,
 # protobuf, re2, zlib) or serve tests only, and are not fetched.
 name = "grpc"
-version = "1.86.1"
-
+description = "Remote procedure calls over HTTP/2 with Protocol Buffers"
+licence = "Apache-2.0"
+categories = ["Networking", "Serialization"]
 git = "https://github.com/grpc/grpc"
-tag = "v1.86.1"
-rev = "a06dd0e97b42bebc077fb49c369bffe8308c578e"
 submodules = ["third_party/boringssl-with-bazel", "third_party/grpc-proto"]
 targets = ["gRPC::grpc++"]
 

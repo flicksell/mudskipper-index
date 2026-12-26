@@ -1,8 +1,7 @@
 name = "libunistring"
-version = "1.5"
-
-url = "https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.xz"
-sha256 = "fe89007a8a414ae4790b816b86859e877d3ab135db3c37f06541ff7e85ac344b"
+description = "Unicode strings in C: normalization, case, breaking and width"
+licence = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+categories = ["Text and formats"]
 
 # Not on Windows: MSVC builds require a Cygwin or MSYS shell with automake wrappers.
 systems = ["linux", "macos"]

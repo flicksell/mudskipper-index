@@ -1,10 +1,3 @@
----
-description: DEFLATE compression, with the zlib and gzip formats
-licence: Zlib
-categories: Compression
-documentation: https://zlib.net/manual.html
----
-
 ## What you get
 
 - **On:** the static library.
@@ -15,7 +8,7 @@ documentation: https://zlib.net/manual.html
 
 | For | Add | Set | Note |
 |---|---|---|---|
-| ZIP archives | minizip | | minizip-ng, with the API of the minizip in zlib's `contrib` folder. [libzip](libzip.toml) and [miniz](miniz.toml) are others. |
+| ZIP archives | minizip | | minizip-ng, with the API of the minizip in zlib's `contrib` folder. [libzip](../libzip) and [miniz](../miniz) are others. |
 | More speed | zlib-ng | | A fork of zlib, with names of its own here: it does not answer `find_package(ZLIB)`. |
 | Whole buffers, faster | libdeflate | | No streaming. |
 | Better compression | zstd | | Another format. |

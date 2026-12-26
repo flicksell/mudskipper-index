@@ -1,6 +1,5 @@
 name = "plutovg"
-version = "1.3.3"
-
+description = "2D vector drawing to images, in C"
+licence = "MIT"
+categories = ["Graphics"]
 git = "https://github.com/sammycage/plutovg"
-tag = "v1.3.3"
-rev = "bbd91f0d06a71491691b36330f29dffa4af87ccf"

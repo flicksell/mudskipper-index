@@ -1,6 +1,5 @@
 name = "cctz"
-version = "2.5"
-
+description = "Time zone conversion between absolute and civil time"
+licence = "Apache-2.0"
+categories = ["Utilities"]
 git = "https://github.com/google/cctz"
-tag = "v2.5"
-rev = "d2f2abda066d74c6e110b6be959d50bfb365917a"

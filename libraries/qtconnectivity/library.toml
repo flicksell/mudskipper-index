@@ -1,9 +1,8 @@
 name = "qtconnectivity"
-version = "6.12.1"
-
+description = "Bluetooth and NFC for Qt"
+licence = "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only OR LicenseRef-Qt-Commercial"
+categories = ["Networking"]
 git = "https://github.com/qt/qtconnectivity"
-tag = "v6.12.1"
-rev = "3f835b0c868101a78be3b1c14bc98d9aa5e1a48b"
 
 repositories = ["https://code.qt.io/qt/qtconnectivity.git"]
 

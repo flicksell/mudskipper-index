@@ -1,9 +1,8 @@
 name = "ffmpeg"
-version = "9.1"
-
+description = "Decoding, encoding, filtering and muxing of audio and video"
+licence = "LGPL-2.1-or-later"
+categories = ["Audio", "Images"]
 git = "https://github.com/FFmpeg/FFmpeg"
-tag = "n9.1"
-rev = "74e4393595cf2b5857f0da925c4e0dd74ea306e5"
 
 repositories = ["https://git.ffmpeg.org/ffmpeg.git"]
 

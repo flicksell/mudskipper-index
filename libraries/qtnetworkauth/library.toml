@@ -1,9 +1,8 @@
 name = "qtnetworkauth"
-version = "6.12.1"
-
+description = "OAuth sign-in for Qt"
+licence = "GPL-3.0-only OR LicenseRef-Qt-Commercial"
+categories = ["Networking", "Web"]
 git = "https://github.com/qt/qtnetworkauth"
-tag = "v6.12.1"
-rev = "d915ebf035e735dab51752ca77f099a556185413"
 
 repositories = ["https://code.qt.io/qt/qtnetworkauth.git"]
 

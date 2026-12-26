@@ -5,10 +5,9 @@
 #   pybind11 = { version = "3.1.0", find-variables = { PYBIND11_NOPYTHON = true } }
 # That is no default: pybind11_add_module, which most projects call, does not exist then.
 name = "pybind11"
-version = "3.1.0"
-
+description = "Python bindings for C++ code, header-only"
+licence = "BSD-3-Clause"
+categories = ["Scripting"]
 git = "https://github.com/pybind/pybind11"
-tag = "v3.1.0"
-rev = "97bf890db679505a14dfe547a5e77bb2bd05dc90"
 
 options = { PYBIND11_NOPYTHON = true }

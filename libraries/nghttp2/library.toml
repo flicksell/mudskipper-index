@@ -1,9 +1,8 @@
 name = "nghttp2"
-version = "1.71.0"
-
+description = "HTTP/2 framing and header compression in C"
+licence = "MIT"
+categories = ["Networking", "Web"]
 git = "https://github.com/nghttp2/nghttp2"
-tag = "v1.71.0"
-rev = "80dcb8140af050fac91a7e6af4fc6dd013404bd1"
 
 find = ["libnghttp2"]
 

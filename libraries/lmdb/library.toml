@@ -1,9 +1,8 @@
 name = "lmdb"
-version = "1.0.2"
-
+description = "Memory-mapped key-value store with transactions"
+licence = "OLDAP-2.8"
+categories = ["Databases"]
 git = "https://github.com/LMDB/lmdb"
-tag = "LMDB_1.0.2"
-rev = "c279e0477c713076893e8c2b1a6337e421c15867"
 
 repositories = ["https://git.openldap.org/openldap/openldap.git"]
 

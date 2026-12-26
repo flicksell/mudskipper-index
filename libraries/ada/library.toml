@@ -1,6 +1,5 @@
 name = "ada"
-version = "4.1.1"
-
+description = "URL parser that follows the WHATWG standard"
+licence = "Apache-2.0 OR MIT"
+categories = ["Web"]
 git = "https://github.com/ada-url/ada"
-tag = "v4.1.1"
-rev = "75f282df6bdc87dcb8c1e0b25065915cbe1b4a28"

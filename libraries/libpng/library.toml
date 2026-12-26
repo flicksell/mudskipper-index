@@ -1,9 +1,8 @@
 name = "libpng"
-version = "1.6.59"
-
+description = "PNG encoder and decoder, the reference library"
+licence = "libpng-2.0"
+categories = ["Images"]
 git = "https://github.com/pnggroup/libpng"
-tag = "v1.6.59"
-rev = "cd952f49f95bb27154ae77dbb103032d95f6e580"
 
 repositories = [
   "https://git.code.sf.net/p/libpng/code",

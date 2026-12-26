@@ -1,9 +1,9 @@
 name = "zlib"
-version = "1.4"
-
+description = "DEFLATE compression, with the zlib and gzip formats"
+licence = "Zlib"
+categories = ["Compression"]
+documentation = "https://zlib.net/manual.html"
 git = "https://github.com/madler/zlib"
-tag = "v1.4"
-rev = "99623ef7097352da7993ba614161fd6a311e046e"
 
 find = ["ZLIB"]
 module-only = ["ZLIB"]

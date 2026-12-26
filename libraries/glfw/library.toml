@@ -1,8 +1,9 @@
 name = "glfw"
-version = "3.5.1"
-
+description = "Windows, input and OpenGL, OpenGL ES and Vulkan contexts"
+licence = "Zlib"
+categories = ["User interface", "Graphics"]
+documentation = "https://www.glfw.org/docs/latest/"
+install-first = { apt = "xorg-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev" }
 git = "https://github.com/glfw/glfw"
-tag = "3.5.1"
-rev = "d9d6f0f1f967807ffade6598ea9a631ebaf37a56"
 
 find = ["glfw3"]

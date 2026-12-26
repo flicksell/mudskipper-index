@@ -1,9 +1,8 @@
 name = "bs-thread-pool"
-version = "5.1.0"
-
+description = "Thread pool for C++17 and later, in one header"
+licence = "MIT"
+categories = ["Concurrency"]
 git = "https://github.com/bshoshany/thread-pool"
-tag = "v5.1.0"
-rev = "bd4533f1f70c2b975cbd5769a60d8eaaea1d2233"
 
 build = "sources"
 

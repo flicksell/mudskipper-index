@@ -1,9 +1,8 @@
 name = "qttools"
-version = "6.12.1"
-
+description = "Qt's Linguist, Designer and UiTools libraries and programs"
+licence = "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only OR LicenseRef-Qt-Commercial"
+categories = ["User interface"]
 git = "https://github.com/qt/qttools"
-tag = "v6.12.1"
-rev = "2bcebd46216b38bf66775a5d42b7f72c6501e686"
 
 repositories = ["https://code.qt.io/qt/qttools.git"]
 

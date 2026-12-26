@@ -1,6 +1,5 @@
 name = "imath"
-version = "3.2.3"
-
+description = "Vectors, matrices and the 16-bit half type, from the OpenEXR project"
+licence = "BSD-3-Clause"
+categories = ["Math", "Graphics"]
 git = "https://github.com/AcademySoftwareFoundation/Imath"
-tag = "v3.2.3"
-rev = "5f27ba266d3ea1565e912570c30b5eafc89959f1"

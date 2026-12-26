@@ -1,8 +1,7 @@
 name = "xxhash"
-version = "0.8.4"
-
+description = "Non-cryptographic hash functions of 32, 64 and 128 bits"
+licence = "BSD-2-Clause"
+categories = ["Utilities"]
 git = "https://github.com/Cyan4973/xxHash"
-tag = "v0.8.4"
-rev = "c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0"
 
 subdir = "build/cmake"

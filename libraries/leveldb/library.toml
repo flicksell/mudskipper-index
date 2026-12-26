@@ -1,6 +1,5 @@
 name = "leveldb"
-version = "1.23"
-
+description = "Ordered key-value store on disk, inside the program"
+licence = "BSD-3-Clause"
+categories = ["Databases"]
 git = "https://github.com/google/leveldb"
-tag = "1.23"
-rev = "99b3c03b3284f5886f9ef9a4ef703d57373e61be"

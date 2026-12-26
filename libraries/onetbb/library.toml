@@ -1,9 +1,8 @@
 name = "onetbb"
-version = "2023.2.0"
-
+description = "Parallel loops, task graphs and concurrent containers (oneTBB)"
+licence = "Apache-2.0"
+categories = ["Concurrency"]
 git = "https://github.com/uxlfoundation/oneTBB"
-tag = "v2023.2.0"
-rev = "41158a44ab3fb7ac5df7f99ef82626c87607447f"
 
 repositories = [
   "https://github.com/01org/tbb",

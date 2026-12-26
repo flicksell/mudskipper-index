@@ -1,8 +1,8 @@
 name = "eabase"
-version = "2.9.12"
-
+description = "Platform and compiler detection macros and types, used by EASTL"
+licence = "BSD-3-Clause"
+categories = ["Utilities"]
 git = "https://github.com/electronicarts/EABase"
-rev = "0699a15efdfd20b6cecf02153bfa5663decb653c"
 
 aliases = { EABase = "eabase::eabase" }
 

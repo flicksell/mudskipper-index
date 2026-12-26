@@ -1,9 +1,10 @@
 # Static libcrypto and libssl, without the command-line program, tests or manuals.
 name = "openssl"
-version = "4.1.1"
-
-url = "https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz"
-sha256 = "cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62"
+description = "TLS and general-purpose cryptography (libssl and libcrypto)"
+licence = "Apache-2.0"
+categories = ["Cryptography", "Networking"]
+documentation = "https://docs.openssl.org/"
+install-first = { winget = "StrawberryPerl.StrawberryPerl" }
 
 repositories = ["https://github.com/openssl/openssl"]
 

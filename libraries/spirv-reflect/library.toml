@@ -1,9 +1,8 @@
 name = "spirv-reflect"
-version = "1.4.370.0"
-
+description = "Reads the inputs and bindings of SPIR-V shaders"
+licence = "Apache-2.0"
+categories = ["Graphics"]
 git = "https://github.com/KhronosGroup/SPIRV-Reflect"
-tag = "vulkan-sdk-1.4.370.0"
-rev = "add6af02277f4dbe88319e90612cdc1721bf9815"
 
 build = "sources"
 

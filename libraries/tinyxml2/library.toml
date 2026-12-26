@@ -1,6 +1,5 @@
 name = "tinyxml2"
-version = "11.0.0"
-
+description = "XML parser and writer in two C++ files"
+licence = "Zlib"
+categories = ["Serialization"]
 git = "https://github.com/leethomason/tinyxml2"
-tag = "11.0.0"
-rev = "9148bdf719e997d1f474be6bcc7943881046dba1"

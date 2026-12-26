@@ -1,9 +1,8 @@
 name = "qtcharts"
-version = "6.12.1"
-
+description = "Line, bar, pie and other charts for Qt"
+licence = "GPL-3.0-only OR LicenseRef-Qt-Commercial"
+categories = ["User interface"]
 git = "https://github.com/qt/qtcharts"
-tag = "v6.12.1"
-rev = "42c75e91e760ef8d4011da41f4dc870b367d31d2"
 
 repositories = ["https://code.qt.io/qt/qtcharts.git"]
 

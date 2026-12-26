@@ -1,6 +1,5 @@
 name = "json-c"
-version = "0.19"
-
+description = "JSON parser and writer in C, with reference-counted objects"
+licence = "MIT"
+categories = ["Serialization"]
 git = "https://github.com/json-c/json-c"
-tag = "json-c-0.19-20260627"
-rev = "aa716cd8d663c976b99b0f30f102ee1d8ef63146"

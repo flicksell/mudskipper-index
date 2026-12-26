@@ -1,10 +1,3 @@
----
-description: Text formatting with the syntax of std::format, checked at compile time
-licence: MIT
-categories: Text and formats
-documentation: https://fmt.dev
----
-
 ## What you get
 
 - **On:** the compiled library with `fmt::format`, `fmt::print`, colours, chrono and ranges.

@@ -1,9 +1,8 @@
-# After 0.5, which does not compile with a current Dear ImGui.
 name = "imnodes"
-version = "0.5"
-
+description = "Node graph editor for Dear ImGui"
+licence = "MIT"
+categories = ["User interface"]
 git = "https://github.com/Nelarius/imnodes"
-rev = "2d0c280b07b2f62b120034811cc6e41251673961"
 
 build = "sources"
 

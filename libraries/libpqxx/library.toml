@@ -1,9 +1,8 @@
 name = "libpqxx"
-version = "8.0.2"
-
+description = "C++ interface to PostgreSQL"
+licence = "BSD-3-Clause"
+categories = ["Databases"]
 git = "https://github.com/jtv/libpqxx"
-tag = "8.0.2"
-rev = "92e7d64a3ee91abcecbd5182096a8d8d36de12c0"
 
 # Not tried on Windows.
 systems = ["linux", "macos"]

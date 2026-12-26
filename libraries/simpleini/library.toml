@@ -1,6 +1,5 @@
 name = "simpleini"
-version = "4.28"
-
+description = "Reads and writes INI files in C++"
+licence = "MIT"
+categories = ["Text and formats"]
 git = "https://github.com/brofield/simpleini"
-tag = "v4.28"
-rev = "2b09bcb4fe08e8677b023f31bed1259ee076ee05"

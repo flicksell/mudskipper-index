@@ -1,9 +1,8 @@
 name = "zeromq"
-version = "4.3.5"
-
+description = "Message queues over sockets without a broker"
+licence = "MPL-2.0"
+categories = ["Networking", "Concurrency"]
 git = "https://github.com/zeromq/libzmq"
-tag = "v4.3.5"
-rev = "622fc6dde99ee172ebaa9c8628d85a7a1995a21d"
 
 repositories = ["https://github.com/zeromq/zeromq4-x"]
 

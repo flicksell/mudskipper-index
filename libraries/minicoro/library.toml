@@ -1,10 +1,9 @@
 # A single-file header; a program defines MINICORO_IMPL in one of its files.
 name = "minicoro"
-version = "0.1.3"
-
+description = "Stackful coroutines in one C header"
+licence = "Unlicense OR MIT-0"
+categories = ["Concurrency"]
 git = "https://github.com/edubart/minicoro"
-tag = "v0.1.3"
-rev = "8673ca62ed938c0b436bc2a548f172865f65bf1d"
 
 build = "sources"
 

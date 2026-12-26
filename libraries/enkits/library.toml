@@ -1,8 +1,7 @@
 name = "enkits"
-version = "1.12"
-
+description = "Task scheduler for parallel programs in C and C++"
+licence = "Zlib"
+categories = ["Concurrency"]
 git = "https://github.com/dougbinks/enkiTS"
-tag = "v1.12"
-rev = "0289cf6ffce86697e1f46cb4eeca1c946bffec71"
 
 options = { ENKITS_INSTALL = true }

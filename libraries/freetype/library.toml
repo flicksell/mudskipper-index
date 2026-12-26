@@ -1,9 +1,8 @@
 name = "freetype"
-version = "2.15.0"
-
+description = "Font engine that loads and rasterizes TrueType, OpenType and other fonts"
+licence = "FTL OR GPL-2.0-or-later"
+categories = ["Text and formats", "Graphics"]
 git = "https://gitlab.freedesktop.org/freetype/freetype"
-tag = "VER-2-15-0"
-rev = "37515cf56ba3349656049edbed89ffc6f6466f2d"
 
 repositories = [
   "https://git.savannah.gnu.org/git/freetype/freetype2.git",

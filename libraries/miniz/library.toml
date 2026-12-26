@@ -1,6 +1,5 @@
 name = "miniz"
-version = "3.1.2"
-
+description = "DEFLATE, zlib and ZIP archives in one C file"
+licence = "MIT"
+categories = ["Compression"]
 git = "https://github.com/richgel999/miniz"
-tag = "3.1.2"
-rev = "77d0dce8627735138c51770d1799a1ef48f2117d"

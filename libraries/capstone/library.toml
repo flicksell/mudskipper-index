@@ -1,8 +1,7 @@
 name = "capstone"
-version = "5.0.9"
-
+description = "Disassembler for ARM, x86, MIPS, PowerPC, RISC-V and other processors"
+licence = "BSD-3-Clause"
+categories = ["Utilities"]
 git = "https://github.com/capstone-engine/capstone"
-tag = "5.0.9"
-rev = "022575848782a4801fd150fdbc927effcbca0864"
 
 options = { CAPSTONE_BUILD_MACOS_THIN = true }

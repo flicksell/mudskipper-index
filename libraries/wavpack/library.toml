@@ -1,6 +1,5 @@
 name = "wavpack"
-version = "5.9.0"
-
+description = "Lossless and hybrid audio codec"
+licence = "BSD-3-Clause"
+categories = ["Audio", "Compression"]
 git = "https://github.com/dbry/WavPack"
-tag = "5.9.0"
-rev = "5803634a030e2a11dba602ba057b89cc34486c67"

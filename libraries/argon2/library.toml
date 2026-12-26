@@ -1,9 +1,8 @@
 name = "argon2"
-version = "20190702"
-
+description = "Reference implementation of the Argon2 password hash"
+licence = "CC0-1.0 OR Apache-2.0"
+categories = ["Cryptography"]
 git = "https://github.com/P-H-C/phc-winner-argon2"
-tag = "20190702"
-rev = "62358ba2123abd17fccf2a108a301d4b52c01a7c"
 
 build = "sources"
 

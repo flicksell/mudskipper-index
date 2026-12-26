@@ -1,11 +1,3 @@
----
-description: TLS and general-purpose cryptography (libssl and libcrypto)
-licence: Apache-2.0
-categories: Cryptography, Networking
-documentation: https://docs.openssl.org/
-winget: StrawberryPerl.StrawberryPerl
----
-
 ## What you get
 
 - **On:** libssl and libcrypto, all protocols and algorithms OpenSSL builds by default.
@@ -31,6 +23,6 @@ OpenSSL has no CMake options: its features are arguments of `Configure`. To chan
 ## Warnings
 
 - **The first build on Windows is the slowest.** Visual Studio's `nmake` compiles one file at a time. The result stays in the store, so a machine does this once for each version and build type.
-- **OpenSSL 4 removed functions that older code calls.** gRPC 1.86 does not compile against it and brings its own TLS library ([grpc](grpc.toml)).
+- **OpenSSL 4 removed functions that older code calls.** gRPC 1.86 does not compile against it and brings its own TLS library ([grpc](../grpc)).
 - **Certificates come from your program.** OpenSSL looks for trusted certificates in the folder it was configured with, which here is inside `mud`'s store and empty. Name a file or folder with `SSL_CTX_load_verify_locations`, or set `SSL_CERT_FILE`.
 - **Either C runtime on Windows.** The libraries name no runtime, so they link into a `/MD` and a `/MT` program.

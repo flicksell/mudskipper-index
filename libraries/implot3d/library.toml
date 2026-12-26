@@ -1,9 +1,8 @@
 name = "implot3d"
-version = "0.5"
-
+description = "3D plots for Dear ImGui"
+licence = "MIT"
+categories = ["User interface"]
 git = "https://github.com/brenocq/implot3d"
-tag = "v0.5"
-rev = "dc53089543240d167bee1740604e32ed7061e8c6"
 
 build = "sources"
 

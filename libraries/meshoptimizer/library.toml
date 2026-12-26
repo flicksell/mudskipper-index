@@ -1,6 +1,5 @@
 name = "meshoptimizer"
-version = "1.3"
-
+description = "Reorders, simplifies and compresses meshes for the GPU"
+licence = "MIT"
+categories = ["Graphics"]
 git = "https://github.com/zeux/meshoptimizer"
-tag = "v1.3"
-rev = "9e1f07b159d3cb777f1c67ed31fc11fd117986f4"

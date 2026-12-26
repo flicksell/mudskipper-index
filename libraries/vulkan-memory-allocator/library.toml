@@ -1,8 +1,7 @@
 name = "vulkan-memory-allocator"
-version = "3.5.0"
-
+description = "Manages the memory of Vulkan buffers and images"
+licence = "MIT"
+categories = ["Graphics"]
 git = "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator"
-tag = "v3.5.0"
-rev = "0f1a757da579831283413295cc7f3b47eb521c77"
 
 find = ["VulkanMemoryAllocator"]

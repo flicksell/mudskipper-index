@@ -1,8 +1,7 @@
 name = "entt"
-version = "4.0.0"
-
+description = "Entity component system for C++, header-only"
+licence = "MIT"
+categories = ["Game development"]
 git = "https://github.com/skypjack/entt"
-tag = "v4.0.0"
-rev = "85c6bba014049b5de8fad49d25424df2f1f6a8c1"
 
 options = { ENTT_INSTALL = true }

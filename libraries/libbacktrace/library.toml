@@ -1,8 +1,8 @@
 name = "libbacktrace"
-version = "2026.9.3"
-
+description = "Symbolic stack traces from inside a C or C++ program"
+licence = "BSD-3-Clause"
+categories = ["Logging"]
 git = "https://github.com/ianlancetaylor/libbacktrace"
-rev = "0b9b49cf4a2c9229fc052d6716e1528b2f23e91a"
 
 # Not on Windows: its configure script and make need a Unix shell.
 systems = ["linux", "macos"]

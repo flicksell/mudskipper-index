@@ -1,9 +1,8 @@
 name = "rapidyaml"
-version = "0.16.0"
-
+description = "YAML parser and writer for C++"
+licence = "MIT"
+categories = ["Serialization"]
 git = "https://github.com/biojppm/rapidyaml"
-tag = "v0.16.0"
-rev = "f8ac8dd50f4f7916579d55a05ebf9c6488e52670"
 
 find = ["ryml"]
 submodules = true

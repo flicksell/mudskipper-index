@@ -1,8 +1,8 @@
 name = "directxtex"
-version = "2026.12"
-
+description = "Microsoft's library to load, convert and compress textures"
+licence = "MIT"
+categories = ["Images", "Graphics"]
 git = "https://github.com/microsoft/DirectXTex"
-rev = "ae4370c788f4cd52b347eba30912ab255cfc90ec" # dec2026
 
 systems = ["windows"]
 

@@ -1,9 +1,8 @@
 name = "bzip2"
-version = "1.0.8"
-
+description = "The bzip2 compression format"
+licence = "bzip2-1.0.6"
+categories = ["Compression"]
 git = "https://sourceware.org/git/bzip2.git"
-tag = "bzip2-1.0.8"
-rev = "6a8690fc8d26c815e798c588f796eabe9d684cf0"
 
 find = ["BZip2"]
 module-only = ["BZip2"]

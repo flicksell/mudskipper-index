@@ -1,9 +1,8 @@
 name = "googletest"
-version = "1.18.0"
-
+description = "Google's test and mock frameworks for C++"
+licence = "BSD-3-Clause"
+categories = ["Testing"]
 git = "https://github.com/google/googletest"
-tag = "v1.18.0"
-rev = "063de7e9578f82b369302001269680b4b1553359"
 
 find = ["GTest"]
 # The names a project that takes googletest through FetchContent links.

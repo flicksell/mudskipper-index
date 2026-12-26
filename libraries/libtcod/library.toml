@@ -1,9 +1,8 @@
 name = "libtcod"
-version = "2.3.4"
-
+description = "Terminal display, field of view, path finding and maps for roguelikes"
+licence = "BSD-3-Clause"
+categories = ["Game development"]
 git = "https://github.com/libtcod/libtcod"
-tag = "2.3.4"
-rev = "ef394e3637571c05af92f192b48f66d09a2cf170"
 
 # It patches these two, so its own copies are used.
 options = { LIBTCOD_LODEPNG = "vendored", LIBTCOD_STB = "vendored" }

@@ -1,8 +1,7 @@
 name = "ncurses"
-version = "6.6"
-
-url = "https://ftp.gnu.org/pub/gnu/ncurses/ncurses-6.6.tar.gz"
-sha256 = "355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11"
+description = "Text interfaces in the terminal: windows, colors, keys"
+licence = "X11-distribute-modifications-variant"
+categories = ["User interface"]
 
 # Not on Windows: no build for Visual C++.
 systems = ["linux", "macos"]

@@ -1,9 +1,8 @@
 name = "libgit2"
-version = "2.0.0"
-
+description = "Git as a C library"
+licence = "GPL-2.0-only WITH GCC-exception-2.0"
+categories = ["Utilities"]
 git = "https://github.com/libgit2/libgit2"
-tag = "v2.0.0"
-rev = "b12839275d3de04acc82014fd689c507afd8d416"
 
 [linux]
 deps = ["openssl"]

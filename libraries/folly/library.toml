@@ -1,9 +1,8 @@
 name = "folly"
-version = "2026.12.14.0"
-
+description = "Meta's C++ library: futures, containers, strings and I/O"
+licence = "Apache-2.0"
+categories = ["Utilities", "Concurrency"]
 git = "https://github.com/facebook/folly"
-tag = "v2026.12.14.00"
-rev = "0127718847eda61a25b73dcc8536a3aef26d8002"
 
 repositories = ["https://github.com/meta/folly"]
 

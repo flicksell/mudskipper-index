@@ -1,8 +1,7 @@
 name = "uriparser"
-version = "1.0.2"
-
+description = "Parses, resolves and builds URIs as RFC 3986 defines them"
+licence = "BSD-3-Clause"
+categories = ["Web", "Text and formats"]
 git = "https://github.com/uriparser/uriparser"
-tag = "uriparser-1.0.2"
-rev = "9b2bed92f5deecf740819f9bf27724bee2fe9c12"
 
 find = ["uriparserAlt"]

@@ -1,8 +1,7 @@
 name = "draco"
-version = "1.5.9"
-
+description = "Compression of 3D meshes and point clouds"
+licence = "Apache-2.0"
+categories = ["Compression", "Graphics"]
 git = "https://github.com/google/draco"
-tag = "1.5.9"
-rev = "554628821c3448319d7d4ae48db170b8c63e1aaf"
 
 options = { DRACO_BUILD_EXECUTABLES = false }

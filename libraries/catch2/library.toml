@@ -1,9 +1,8 @@
 name = "catch2"
-version = "3.16.1"
-
+description = "Test framework for C++ with sections, matchers and benchmarks"
+licence = "BSL-1.0"
+categories = ["Testing"]
 git = "https://github.com/catchorg/Catch2"
-tag = "v3.16.1"
-rev = "08092139210881f01a34e60c5f2fd6afa0ea4024"
 
 repositories = [
   "https://github.com/philsquared/Catch",

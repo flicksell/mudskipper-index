@@ -1,6 +1,5 @@
 name = "libzip"
-version = "1.12.1"
-
+description = "Reads, creates and changes zip archives"
+licence = "BSD-3-Clause"
+categories = ["Compression"]
 git = "https://github.com/nih-at/libzip"
-tag = "v1.12.1"
-rev = "8e037534ccd62f444abbe4ce265443ee74bbfeb3"

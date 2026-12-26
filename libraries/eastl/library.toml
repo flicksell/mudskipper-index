@@ -1,10 +1,9 @@
 # A program defines the two `operator new[]` EASTL allocates with (its README, "Building").
 name = "eastl"
-version = "3.27.1"
-
+description = "Electronic Arts' containers and algorithms in place of the standard library's"
+licence = "BSD-3-Clause"
+categories = ["Utilities"]
 git = "https://github.com/electronicarts/EASTL"
-tag = "3.27.01"
-rev = "e323f67e5d93fdadcd44f7998069d804697b1945"
 
 aliases = { EASTL = "eastl::eastl" }
 

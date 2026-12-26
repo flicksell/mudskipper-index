@@ -1,9 +1,9 @@
 # Single-file headers; a program defines TSF_IMPLEMENTATION and TML_IMPLEMENTATION in one of its files.
 name = "tinysoundfont"
-version = "2026.11.17"
-
+description = "SoundFont 2 synthesizer in one C header"
+licence = "MIT"
+categories = ["Audio"]
 git = "https://github.com/schellingb/TinySoundFont"
-rev = "a3621a19c6504885cd9583e6e26c35bc954fc8ec"
 
 build = "sources"
 

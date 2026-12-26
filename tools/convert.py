@@ -133,10 +133,9 @@ def split(name, text, fields):
         elif to_source:
             source += ([""] if blank and key == "vendor" else []) + comment + lines
         else:
-            library += ([""] if blank else []) + comment + lines
+            library += ([""] if blank and (key != "git" or comment) else []) + comment + lines
         first = False
     order = {"version": 0, "url": 1, "tag": 2, "rev": 3, "sha256": 4}
-    head = [line for line in source if line.startswith("#") and "vendor" not in line]
     return tidy(library), tidy(arrange(source, order))
 
 
@@ -151,7 +150,7 @@ def arrange(lines, order):
         elif line.startswith("#"):
             comments.append(line)
         elif key and key[0] in order:
-            top[key[0]] = comments_above(comments) + [line]
+            top[key[0]] = comments + [line]
             comments = []
         elif line:
             raise SystemExit(f"cannot place {line!r}")
@@ -159,7 +158,7 @@ def arrange(lines, order):
     return out + ([""] + rest if rest else [])
 
 
-def comments_above(comments):
+def comments:
     return list(comments)
 
 

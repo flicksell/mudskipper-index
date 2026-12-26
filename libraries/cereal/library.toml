@@ -1,9 +1,8 @@
 name = "cereal"
-version = "1.3.2"
-
+description = "C++11 serialization to binary, JSON and XML, header-only"
+licence = "BSD-3-Clause"
+categories = ["Serialization"]
 git = "https://github.com/USCiLab/cereal"
-tag = "v1.3.2"
-rev = "ebef1e929807629befafbb2918ea1a08c7194554"
 
 [options]
 BUILD_SANDBOX = false

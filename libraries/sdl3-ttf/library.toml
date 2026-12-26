@@ -1,9 +1,8 @@
 name = "sdl3-ttf"
-version = "3.2.2"
-
+description = "Draws text from font files for SDL3"
+licence = "Zlib"
+categories = ["Text and formats", "Game development"]
 git = "https://github.com/libsdl-org/SDL_ttf"
-tag = "release-3.2.2"
-rev = "a1ce3670aec736ecbf0936c43f2f0cc53aa61e5b"
 
 find = ["SDL3_ttf"]
 # With MSVC it builds its own copies of freetype and harfbuzz by default.

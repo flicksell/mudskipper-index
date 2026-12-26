@@ -1,8 +1,7 @@
 name = "physfs"
-version = "3.2.0"
-
+description = "Files read from folders and archives as if they were one tree"
+licence = "Zlib"
+categories = ["Game development", "Compression"]
 git = "https://github.com/icculus/physfs"
-tag = "release-3.2.0"
-rev = "eb3383b532c5f74bfeb42ec306ba2cf80eed988c"
 
 options = { PHYSFS_BUILD_TEST = false }

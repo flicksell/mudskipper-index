@@ -1,16 +1,6 @@
----
-description: HTTP server and web application framework for C++17 and later
-licence: MIT
-categories: Web, Networking
-documentation: https://github.com/drogonframework/drogon/wiki
-apt: uuid-dev
-dnf: libuuid-devel
-pacman: util-linux-libs
----
-
 ## What you get
 
-- **On:** the web framework: routing, controllers, filters, sessions, static files, WebSocket, the HTTP client, JSON through [jsoncpp](jsoncpp.toml), gzip through [zlib](zlib.toml).
+- **On:** the web framework: routing, controllers, filters, sessions, static files, WebSocket, the HTTP client, JSON through [jsoncpp](../jsoncpp), gzip through [zlib](../zlib).
 - **Off:** the database layer (ORM) with its PostgreSQL, MySQL, SQLite and Redis clients, TLS, and the `drogon_ctl` program.
 - **Used when you add it:** Brotli, YAML configuration files, asynchronous DNS.
 
@@ -21,8 +11,8 @@ pacman: util-linux-libs
 | PostgreSQL | libpq | `BUILD_ORM = true` `BUILD_POSTGRESQL = true` | |
 | SQLite | sqlite3 | `BUILD_ORM = true` `BUILD_SQLITE = true` | |
 | Redis | hiredis | `BUILD_ORM = true` `BUILD_REDIS = true` | Drogon offers Redis only with its ORM on. |
-| MySQL, MariaDB | | `BUILD_ORM = true` `BUILD_MYSQL = true` `deps = ["mariadb-connector-c"]` | Linux and macOS. Drogon finds MySQL with a CMake module of its own, which does not say what library it means, so [mariadb-connector-c](mariadb-connector-c.toml) is named in `deps`. |
-| HTTPS, WSS | openssl | `trantor.TRANTOR_USE_TLS = "openssl"` | TLS is in [trantor](trantor.toml), Drogon's network library, which the mud index builds without it. |
+| MySQL, MariaDB | | `BUILD_ORM = true` `BUILD_MYSQL = true` `deps = ["mariadb-connector-c"]` | Linux and macOS. Drogon finds MySQL with a CMake module of its own, which does not say what library it means, so [mariadb-connector-c](../mariadb-connector-c) is named in `deps`. |
+| HTTPS, WSS | openssl | `trantor.TRANTOR_USE_TLS = "openssl"` | TLS is in [trantor](../trantor), Drogon's network library, which the mud index builds without it. |
 | Brotli responses | brotli | | |
 | YAML configuration files | yaml-cpp | | JSON configuration files need nothing. |
 | Asynchronous DNS | c-ares | | trantor uses it when it is there. |

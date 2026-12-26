@@ -1,8 +1,7 @@
 name = "zstd"
-version = "1.6.0"
-
+description = "Zstandard compression, from high speed to high ratio"
+licence = "BSD-3-Clause OR GPL-2.0-only"
+categories = ["Compression"]
 git = "https://github.com/facebook/zstd"
-tag = "v1.6.0"
-rev = "916e8e70b33317d469a41ee837e47317807815c8"
 
 repositories = ["https://github.com/meta/zstd"]

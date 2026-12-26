@@ -1,8 +1,7 @@
 name = "magic-enum"
-version = "0.10.0"
-
+description = "Names and iteration of C++17 enums, without macros"
+licence = "MIT"
+categories = ["Utilities"]
 git = "https://github.com/Neargye/magic_enum"
-tag = "v0.10.0"
-rev = "8b69251a96d755dc9364fdf31c0f4056efdad365"
 
 find = ["magic_enum"]

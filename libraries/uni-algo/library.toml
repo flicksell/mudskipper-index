@@ -1,6 +1,5 @@
 name = "uni-algo"
-version = "1.2.0"
-
+description = "Unicode for C++17: conversion, case, normalization, segmentation"
+licence = "Unlicense OR MIT"
+categories = ["Text and formats"]
 git = "https://github.com/uni-algo/uni-algo"
-tag = "v1.2.0"
-rev = "00cfcbfcbe9720760f8156ee086fc8f45ae59ae4"

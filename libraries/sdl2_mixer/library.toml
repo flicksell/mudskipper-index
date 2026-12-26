@@ -1,9 +1,8 @@
 name = "sdl2_mixer"
-version = "2.8.2"
-
+description = "Plays and mixes music and sound effects for SDL2"
+licence = "Zlib"
+categories = ["Audio", "Game development"]
 git = "https://github.com/libsdl-org/SDL_mixer"
-tag = "release-2.8.2"
-rev = "b208916aed9250fe434360e6c6a95f0697bb7b01"
 
 [options]
 SDL2MIXER_DEPS_SHARED = false

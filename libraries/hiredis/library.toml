@@ -1,6 +1,5 @@
 name = "hiredis"
-version = "1.5.1"
-
+description = "Redis client in C"
+licence = "BSD-3-Clause"
+categories = ["Databases"]
 git = "https://github.com/redis/hiredis"
-tag = "v1.5.1"
-rev = "644e39907c7722a992a51e54f892f4d416a910bd"

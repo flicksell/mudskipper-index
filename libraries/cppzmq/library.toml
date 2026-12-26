@@ -1,8 +1,7 @@
 name = "cppzmq"
-version = "4.11.0"
-
+description = "C++ interface to ZeroMQ, header-only"
+licence = "MIT"
+categories = ["Networking"]
 git = "https://github.com/zeromq/cppzmq"
-tag = "v4.11.0"
-rev = "3bcbd9dad2f57180aacd4b4aea292a74f0de7ef4"
 
 targets = ["cppzmq-static"]

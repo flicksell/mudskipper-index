@@ -1,9 +1,8 @@
 name = "libssh"
-version = "0.12.2"
-
+description = "SSH client and server library in C"
+licence = "LGPL-2.1-or-later"
+categories = ["Networking", "Cryptography"]
 git = "https://github.com/libssh/libssh-mirror"
-tag = "libssh-0.12.2"
-rev = "07430deb9b97b751ec5ea5a7fc307f40bf042e0a"
 
 repositories = [
   "https://git.libssh.org/projects/libssh.git",

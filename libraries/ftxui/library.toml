@@ -1,6 +1,5 @@
 name = "ftxui"
-version = "7.0.3"
-
+description = "Terminal user interfaces in C++, built of components"
+licence = "MIT"
+categories = ["User interface"]
 git = "https://github.com/ArthurSonzogni/FTXUI"
-tag = "v7.0.3"
-rev = "f921fad208912747c17d129a8ef75ec7624b6eec"

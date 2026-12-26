@@ -1,9 +1,8 @@
 name = "libsixel"
-version = "1.10.5"
-
+description = "Encoder and decoder of SIXEL graphics for terminals"
+licence = "MIT"
+categories = ["Images", "User interface"]
 git = "https://github.com/libsixel/libsixel"
-tag = "v1.10.5"
-rev = "37026b01a0bd38634ae0a8c5017bd4671101fe08"
 
 # Not on Windows: its terminal code needs termios, which Windows lacks.
 systems = ["linux", "macos"]

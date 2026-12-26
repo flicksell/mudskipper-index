@@ -1,9 +1,8 @@
 name = "fastgltf"
-version = "1.0.2"
-
+description = "glTF 2.0 loader for C++17, with SIMD"
+licence = "MIT"
+categories = ["Graphics"]
 git = "https://github.com/spnda/fastgltf"
-tag = "v1.0.2"
-rev = "b19b9b410bfe17be11cb64819b59ad1f6a9a18e2"
 
 [options]
 FASTGLTF_DOWNLOAD_SIMDJSON = false

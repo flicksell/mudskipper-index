@@ -1,8 +1,7 @@
 name = "tre"
-version = "0.9.0"
-
-url = "https://github.com/laurikari/tre/releases/download/v0.9.0/tre-0.9.0.tar.gz"
-sha256 = "f57f5698cafdfe516d11fb0b71705916fe1162f14b08cf69d7cf86923b5a2477"
+description = "POSIX regular expressions with approximate matching"
+licence = "BSD-2-Clause"
+categories = ["Text and formats"]
 
 build = "autotools"
 

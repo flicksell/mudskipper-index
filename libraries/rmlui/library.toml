@@ -1,6 +1,5 @@
 name = "rmlui"
-version = "6.3"
-
+description = "User interfaces for games written in HTML and CSS"
+licence = "MIT"
+categories = ["User interface", "Game development"]
 git = "https://github.com/mikke89/RmlUi"
-tag = "6.3"
-rev = "ba95ffe8bfb6370efb2cdcca927eaad4710c5413"

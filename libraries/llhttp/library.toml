@@ -1,6 +1,5 @@
 name = "llhttp"
-version = "9.5.0"
-
+description = "HTTP/1 parser of Node.js"
+licence = "MIT"
+categories = ["Web", "Networking"]
 git = "https://github.com/nodejs/llhttp"
-tag = "release/v9.5.0"
-rev = "ef74aca5c673d6f682214a63ec9f5d23aff977f4"

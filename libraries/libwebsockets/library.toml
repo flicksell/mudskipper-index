@@ -1,10 +1,9 @@
 # Version 5 names OpenSSL as -lssl in its CMake package, which on Linux finds no library.
 name = "libwebsockets"
-version = "4.5.8"
-
+description = "WebSocket, HTTP and MQTT client and server in C"
+licence = "MIT"
+categories = ["Networking", "Web"]
 git = "https://github.com/warmcat/libwebsockets"
-tag = "v4.5.8"
-rev = "fbb0baf6af9c4324f0f1591734c78b0089b599d4"
 
 # Not on macOS, where its pkg-config lookup takes the OpenSSL of Homebrew.
 systems = ["linux", "windows"]

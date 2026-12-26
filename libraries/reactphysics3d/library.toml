@@ -1,9 +1,8 @@
 name = "reactphysics3d"
-version = "0.10.2"
-
+description = "3D rigid-body physics and collision detection in C++"
+licence = "Zlib"
+categories = ["Game development"]
 git = "https://github.com/DanielChappuis/reactphysics3d"
-tag = "v0.10.2"
-rev = "cd958bbc0c6e84a869388cba6613f10cc645b3cb"
 
 # Its DefaultLogger.h uses <chrono> without including it. With MSVC a program includes <chrono>
 # before <reactphysics3d/reactphysics3d.h>.
