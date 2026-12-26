@@ -5,8 +5,8 @@
 
 For each registry/<name>.toml: that it parses, that its name is the file's, that its source is
 pinned, that it says at most MAX_LINES lines or why it needs more, that it has a program in
-consumers/ and a note in notes/ with a description, a licence and categories, and that its row in
-registry/installs.txt is of its version. Prints every problem; exits 1 when there is one.
+consumers/ and a note in notes/ with a description, a licence, categories and links that lead
+somewhere, and that its row in registry/installs.txt is of its version. Prints every problem; exits 1 when there is one.
 
 `mud` itself checks every other rule of an entry when the build of a pull request loads it.
 """
@@ -92,6 +92,19 @@ def note_problems(text: str) -> list[str]:
     return found
 
 
+def link_problems(text: str, root: Path) -> list[str]:
+    """The relative links of a note, written as from registry/, that lead to no file of the index."""
+    found = []
+    for link in re.findall(r"\]\(([^)\s]+)", text):
+        path = link.partition("#")[0]
+        if not path or re.match(r"[a-z][a-z0-9+.-]*:", link):
+            continue
+        target = (root / "registry" / path).resolve()
+        if not target.is_relative_to(root.resolve()) or not target.exists():
+            found.append(f"the link `{link}` leads to no file of this repository")
+    return found
+
+
 def consumer_names(folder: Path, tables: dict[str, Any]) -> set[str]:
     files = {path.name if path.is_dir() else path.stem for path in folder.iterdir()
              if path.name != "consumers.toml" and not path.name.startswith(".")}
@@ -126,7 +139,8 @@ def problems(root: Path) -> list[str]:
                          f"or [consumers.{name}] of consumers/consumers.toml")
         note = notes / f"{name}.md"
         if note.is_file():
-            found += [f"notes/{name}.md: {problem}" for problem in note_problems(note.read_text(encoding="utf-8"))]
+            text = note.read_text(encoding="utf-8")
+            found += [f"notes/{name}.md: {problem}" for problem in note_problems(text) + link_problems(text, root)]
         else:
             found.append(f"registry/{name}.toml: no note in notes/{name}.md")
 

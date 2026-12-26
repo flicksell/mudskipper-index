@@ -28,9 +28,9 @@ pacman: util-linux-libs
 | Asynchronous DNS | c-ares | | trantor uses it when it is there. |
 | The `drogon_ctl` program | | `BUILD_CTL = true` | |
 
-A small server to start from is the [drogon-api](../examples/drogon-api/) example.
+A small server to start from is the [drogon-api](https://github.com/flicksell/mudskipper/tree/main/examples/drogon-api) example.
 
-All of these but MySQL also build together on Linux, macOS and Windows, in Drogon's own repository with `mud` ([the settings](../docs/notes/wrapped-projects.md#drogon-and-userver)).
+All of these but MySQL also build together on Linux, macOS and Windows, in Drogon's own repository with `mud` ([the settings](https://github.com/flicksell/mudskipper/blob/main/docs/notes/wrapped-projects.md#drogon-and-userver)).
 
 ## Platforms
 

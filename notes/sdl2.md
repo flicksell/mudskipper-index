@@ -35,5 +35,5 @@ dnf: libX11-devel libXext-devel libXrandr-devel libXcursor-devel libXfixes-devel
 
 ## Warnings
 
-- **Move the companions together.** The machine's SDL2_mixer is made for the machine's shared SDL2, and CMake refuses to link it beside this static one. Add `sdl2_image`, `sdl2_mixer` and `sdl2_ttf` from the mud index as well when you use them ([a project that met this](../docs/notes/moving-over.md#what-is-left)).
+- **Move the companions together.** The machine's SDL2_mixer is made for the machine's shared SDL2, and CMake refuses to link it beside this static one. Add `sdl2_image`, `sdl2_mixer` and `sdl2_ttf` from the mud index as well when you use them ([a project that met this](https://github.com/flicksell/mudskipper/blob/main/docs/notes/moving-over.md#what-is-left)).
 - **SDL's `main`.** On Windows `SDL.h` renames `main`. Link `SDL2::SDL2main`, or call `SDL_SetMainReady()` as the program above does and define `SDL_MAIN_HANDLED`.

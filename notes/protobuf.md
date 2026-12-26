@@ -16,7 +16,7 @@ documentation: https://protobuf.dev/getting-started/cpptutorial/
 
 | For | Add | Set | Built | Note |
 |---|---|---|---|---|
-| C++ from your `.proto` files | | | [protobuf-messages](../examples/protobuf-messages/) | Call `protobuf_generate` in `build.cmake`; the example is the whole project. |
+| C++ from your `.proto` files | | | [protobuf-messages](https://github.com/flicksell/mudskipper/tree/main/examples/protobuf-messages) | Call `protobuf_generate` in `build.cmake`; the example is the whole project. |
 | Services and remote calls | grpc | | | |
 | Compressed streams | zlib | | | |
 | The lite runtime | | `targets = ["protobuf::libprotobuf-lite"]` | | For messages with `option optimize_for = LITE_RUNTIME;`. |

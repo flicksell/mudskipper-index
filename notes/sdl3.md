@@ -7,7 +7,7 @@ apt: xorg-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev
 
 ## Use it
 
-- **Without a screen:** `SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy")` before `SDL_Init` draws into memory. The [game-loop](../examples/game-loop/) example does it.
+- **Without a screen:** `SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy")` before `SDL_Init` draws into memory. The [game-loop](https://github.com/flicksell/mudskipper/tree/main/examples/game-loop) example does it.
 
 ## Platforms
 

@@ -71,10 +71,17 @@ class Check(Tree):
             (NOTE.replace("Math, Web", "Math, Web, Audio, Images"), "more than three"),
             (NOTE.replace("A library", "A" * 96), "longer than 95"),
             ("A library\n", "does not begin"),
+            (NOTE + "[x](../docs/x.md)\n", "`../docs/x.md` leads to no file"),
+            (NOTE + "[x](../../b.toml)\n", "`../../b.toml` leads to no file"),
+            (NOTE + "[x](d.toml#y)\n", "`d.toml#y` leads to no file"),
         ):
             with self.subTest(expect):
                 self.write("notes/a.md", text)
                 self.refuses(expect)
+
+    def test_links_of_a_note(self):
+        self.write("notes/a.md", NOTE + "[x](b.toml) [x](#y) [x](https://example.org/../x) [x](../notes/b.md)\n")
+        self.assertEqual(check.problems(self.root), [])
 
     def test_what_is_missing_or_left_over(self):
         for path, expect in (("notes/a.md", "no note"), ("consumers/a.cpp", "no program")):

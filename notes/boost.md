@@ -29,6 +29,6 @@ documentation: https://www.boost.org/libraries/
 
 ## Warnings
 
-- **Boost.System is gone.** Boost dropped the `system` component in 1.89, so a project that still asks for it (`COMPONENTS system`) stops with an error that names it. Take the component out, or leave Boost on the machine ([example](../docs/notes/moving-over.md#what-is-left)).
+- **Boost.System is gone.** Boost dropped the `system` component in 1.89, so a project that still asks for it (`COMPONENTS system`) stops with an error that names it. Take the component out, or leave Boost on the machine ([example](https://github.com/flicksell/mudskipper/blob/main/docs/notes/moving-over.md#what-is-left)).
 - **Static only.** The recipe sets `Boost_USE_STATIC_LIBS` before a project looks Boost up. A project that sets it to `OFF` because it wants Boost's DLLs gets the static libraries all the same.
 - **All of Boost is built,** even for one component, unless you set `BOOST_INCLUDE_LIBRARIES`.

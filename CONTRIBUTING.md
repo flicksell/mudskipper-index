@@ -146,7 +146,7 @@ Below it, add any of these sections a user of the library would miss: `## Use it
 | `import fmt;` | | `FMT_MODULE = true` | Needs a compiler that supports modules. |
 ```
 
-Links in a note are written as from `registry/`: `zlib.toml` leads to another library's page.
+Links in a note are written as from `registry/`: `zlib.toml` leads to another library's page. Whatever is not in this repository has its full address.
 
 ## Changing an entry
 

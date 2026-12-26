@@ -14,7 +14,7 @@ documentation: https://github.com/ocornut/imgui/wiki
 
 | For | Add | Set | Built | Note |
 |---|---|---|---|---|
-| A window with GLFW and OpenGL 3 | glfw | The recipe below | [imgui-app](../examples/imgui-app/) | |
+| A window with GLFW and OpenGL 3 | glfw | The recipe below | [imgui-app](https://github.com/flicksell/mudskipper/tree/main/examples/imgui-app) | |
 | Plots | implot | | | |
 | 3D plots | implot3d | | | |
 | Node editors | imnodes | | | [imgui-node-editor](imgui-node-editor.toml) is another. |
