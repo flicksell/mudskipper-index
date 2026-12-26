@@ -28,12 +28,12 @@
     "51833144355": {"date": "2026-12-25T19:00:39Z", "commit": "4800bfa5c6d4f296612f267a393c1d5977dd43cd", "macos": {"compiler": "AppleClang 17.0.0.17000013", "image": "macos-15-arm64 20261215.0602.1"}},
     "51839711266": {"date": "2026-12-25T19:55:41Z", "commit": "4800bfa5c6d4f296612f267a393c1d5977dd43cd", "macos": {"compiler": "AppleClang 17.0.0.17000013", "image": "macos-15-arm64 20261215.0602.1"}},
     "51842629058": {"date": "2026-12-25T20:20:16Z", "commit": "efd485fcd4a79da12c673583937899891a129089", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
-    "51843646625": {"date": "2026-12-25T20:29:01Z", "commit": "3d876fc836bb25bb558c2439d78cb00a39e267fe", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
     "51850888348": {"date": "2026-12-25T21:30:55Z", "commit": "1f4bf101120bcabc87bd85df03dd80949939ebe6", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
     "51850903371": {"date": "2026-12-25T21:31:02Z", "commit": "1f4bf101120bcabc87bd85df03dd80949939ebe6", "macos": {"compiler": "AppleClang 17.0.0", "image": "macos15 20261215.0602.1"}},
     "51934616796": {"date": "2026-12-26T10:27:21Z", "commit": "cbc0f410b5fbc88b492b63de64c21c82d460f98f", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
     "51934640286": {"date": "2026-12-26T10:27:34Z", "commit": "cbc0f410b5fbc88b492b63de64c21c82d460f98f", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
-    "51936453690": {"date": "2026-12-26T10:44:29Z", "commit": "cbc0f410b5fbc88b492b63de64c21c82d460f98f", "macos": {"compiler": "AppleClang 17.0.0", "image": "macos15 20261215.0602.1"}}
+    "51936453690": {"date": "2026-12-26T10:44:29Z", "commit": "cbc0f410b5fbc88b492b63de64c21c82d460f98f", "macos": {"compiler": "AppleClang 17.0.0", "image": "macos15 20261215.0602.1"}},
+    "51947361398": {"date": "2026-12-26T12:25:02Z", "repository": "flicksell/mudskipper-index", "commit": "2f8366f41bae6df29cf260cb3f2fdeb6c2146e74", "mud": "29ce1c2e7e803de8bb846d4d2d96ddb7f0a8c566", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}}
   },
   "libraries": {
     "abseil": {
@@ -602,9 +602,9 @@
     },
     "fluidsynth": {
       "2.6.4": {
-        "linux": {"result": "pass", "run": "51843646625", "of": "b3079ece6ede", "seconds": 13.6, "disk_gib": [0.0, 0.0], "not_found": ["Doxygen", "Jack", "MidiShare", "Readline", "SDL3", "Systemd"], "tools": ["git"], "system": ["libasound.so", "libdbus-1.so", "libgomp.so", "libm.so", "libpthread.a", "libpulse-simple.so", "libpulse.so"]},
+        "linux": {"result": "pass", "run": "51947361398", "of": "e340095341f6", "seconds": 15.4, "disk_gib": [0.2, 0.2], "not_found": ["Doxygen", "Jack", "MidiShare", "Readline", "SDL3", "Systemd"], "tools": ["git"], "system": ["libasound.so", "libdbus-1.so", "libgomp.so", "libm.so", "libpthread.a", "libpulse-simple.so", "libpulse.so"]},
         "macos": {"result": "pass", "run": "51833144355", "of": "e340095341f6", "seconds": 25.8, "disk_gib": [0.0, 0.0], "not_found": ["ALSA", "DBus1", "Doxygen", "Jack", "MidiShare", "PipeWire", "PulseAudio", "Readline", "SDL3"], "tools": ["git"], "system": ["libm.tbd"]},
-        "windows": {"result": "pass", "run": "51843646625", "of": "b3079ece6ede", "seconds": 28.3, "disk_gib": [0.0, 0.0], "not_found": ["ALSA", "DBus1", "Doxygen", "Jack", "MidiShare", "PipeWire", "PulseAudio", "Readline", "SDL3"], "tools": ["git"]}
+        "windows": {"result": "pass", "run": "51947361398", "of": "e340095341f6", "seconds": 60.1, "disk_gib": [0.2, 0.2], "not_found": ["ALSA", "DBus1", "Doxygen", "Jack", "MidiShare", "PipeWire", "PulseAudio", "Readline", "SDL3"], "tools": ["git"]}
       }
     },
     "fmt": {
@@ -1895,9 +1895,9 @@
     },
     "qtsvg": {
       "6.12.1": {
-        "linux": {"result": "pass", "run": "51843646625", "of": "948a91114c04", "deps": ["qt"], "seconds": 1495.5, "built": ["qt", "qtsvg"], "disk_gib": [29.1, 5.4], "not_found": ["PlatformGraphics"], "tools": ["git", "wayland-scanner"], "system": ["libEGL.so", "libGL.so", "libGLX.so", "libX11.so", "libXau.so", "libXcursor.so", "libXdmcp.so", "libXext.so", "libXfixes.so", "libXi.so", "libXinerama.so", "libXrandr.so", "libXrender.so", "libXss.so", "libXtst.so", "libdbus-1.so", "libresolv.so", "librt.a", "libudev.so", "libwayland-client.so", "libwayland-cursor.so", "libwayland-egl.so", "libwayland-server.so", "libxcb.so", "libxkbcommon.so"]},
+        "linux": {"result": "pass", "run": "51947361398", "of": "47807cac7060", "deps": ["qt"], "seconds": 1402.6, "built": ["qt", "qtsvg"], "disk_gib": [29.0, 5.4], "not_found": ["PlatformGraphics"], "tools": ["git", "wayland-scanner"], "system": ["libEGL.so", "libGL.so", "libGLX.so", "libX11.so", "libXau.so", "libXcursor.so", "libXdmcp.so", "libXext.so", "libXfixes.so", "libXi.so", "libXinerama.so", "libXrandr.so", "libXrender.so", "libXss.so", "libXtst.so", "libdbus-1.so", "libresolv.so", "librt.a", "libudev.so", "libwayland-client.so", "libwayland-cursor.so", "libwayland-egl.so", "libwayland-server.so", "libxcb.so", "libxkbcommon.so"]},
         "macos": {"result": "pass", "run": "51839711266", "of": "47807cac7060", "deps": ["qt"], "seconds": 10.9, "built": [], "disk_gib": [0.0, 0.0], "tools": ["git", "xcrun"], "system": ["AVFoundation.framework", "Accelerate.framework", "AppKit.framework", "ApplicationServices.framework", "AudioToolbox.framework", "CFNetwork.framework", "Carbon.framework", "Contacts.framework", "CoreBluetooth.framework", "CoreFoundation.framework", "CoreGraphics.framework", "CoreLocation.framework", "CoreMotion.framework", "CoreServices.framework", "CoreText.framework", "CoreVideo.framework", "CryptoTokenKit.framework", "DiskArbitration.framework", "EventKit.framework", "Foundation.framework", "GSS.framework", "GameController.framework", "HealthKit.framework", "IOBluetooth.framework", "IOKit.framework", "IOSurface.framework", "ImageIO.framework", "Metal.framework", "Network.framework", "OpenGL.framework", "Photos.framework", "QuartzCore.framework", "ScreenCaptureKit.framework", "Security.framework", "SystemConfiguration.framework", "UniformTypeIdentifiers.framework", "libresolv.tbd"]},
-        "windows": {"result": "pass", "run": "51843646625", "of": "948a91114c04", "deps": ["qt"], "seconds": 1068.2, "built": ["qt", "qtsvg"], "disk_gib": [14.4, 3.4], "tools": ["git"]}
+        "windows": {"result": "pass", "run": "51947361398", "of": "47807cac7060", "deps": ["qt"], "seconds": 1368.5, "built": ["qt", "qtsvg"], "disk_gib": [14.2, 3.2], "tools": ["git"]}
       }
     },
     "qttools": {
