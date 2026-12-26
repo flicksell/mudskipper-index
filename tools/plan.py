@@ -214,8 +214,11 @@ def plan_change(args: argparse.Namespace) -> int:
     for name in sorted(names):
         ok, pin = check_pin(packages[name].entry)
         example = library.program(packages[name].example) is not None
-        rows[name] = {"why": "changed", "pin_ok": ok, "pin": pin, "example": example, "systems": list(SYSTEMS)}
-    buildable = {n for n in names if rows[n]["example"]}
+        # A withdrawn version need not build: that may be why it was withdrawn.
+        withdrawn = bool(packages[name].withdrawn)
+        rows[name] = {"why": "withdrawn" if withdrawn else "changed", "pin_ok": ok, "pin": pin, "example": example,
+                      "systems": [] if withdrawn else list(SYSTEMS)}
+    buildable = {n for n in names if rows[n]["example"] and rows[n]["systems"]}
     # A library whose last version went is still what another may depend on.
     gone = {name.partition("@")[0] for name in removed}
     wanted, shards, left_out = {}, {}, {}

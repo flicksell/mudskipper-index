@@ -264,6 +264,11 @@ class Plan(Tree):
         self.write("libraries/a/versions/1.0/source.toml", SOURCE.format("1.0", ONES))
         self.assertEqual(list(self.after(self.plan_of)["entries"]), ["a@1.0"])
 
+    def test_a_withdrawn_version_is_not_built(self):
+        self.write("libraries/a/versions/2.0/source.toml", SOURCE.format("2.0", ONES) + 'withdrawn = "it breaks"\n')
+        self.assertEqual(self.after(self.plan_of)["entries"]["a@2.0"],
+                         {"why": "withdrawn", "pin_ok": True, "pin": "pinned", "example": True, "systems": []})
+
     def test_a_removed_version_is_said(self):
         self.write("libraries/a/versions/2.0/source.toml", SOURCE.format("2.0", ONES))
         self.commit()

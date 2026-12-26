@@ -111,7 +111,7 @@ A version may also have an `example/` of its own, in place of the library's, and
 withdrawn = "writes past the end of its buffer: https://example.com/greet/issues/68"
 ```
 
-This line in its `source.toml` keeps it from anyone new. Who has pinned it still builds, and is told the reason once. Write it for them: what is wrong, and where to read more.
+This line in its `source.toml` keeps it from anyone new. Who has pinned it still builds, and is told the reason once. Write it for them: what is wrong, and where to read more. A withdrawn version is not built any more.
 
 A library that begins to count anew, from `20190702` to `1.0`, needs it too, since 20190702 is the higher number. Say then that nothing is wrong: `withdrawn = "nothing is wrong with it: the library counts from 1.0 since, which mud cannot compare with this number"`.
 
