@@ -1894,11 +1894,10 @@ OggOpusFile* file = op_test_memory(junk, sizeof junk, &error);
 return file == nullptr && error != 0 ? 0 : 1;
 """
 
+# consumers/fluidsynth: found by pkg-config, with ALSA on Linux.
 [consumers.fluidsynth]
-target = "FluidSynth::libfluidsynth"
 timeout = 3600
-includes = ["<fluidsynth.h>"]
-use = "return fluid_version_str() != nullptr && !fluid_is_soundfont(\"none.sf2\") ? 0 : 1;"
+target = "FluidSynth::libfluidsynth"
 
 [consumers.tinysoundfont]
 defines = ["TSF_IMPLEMENTATION"]
