@@ -1,0 +1,77 @@
+name: Build
+
+# Builds the entries a pull request changes, and those that depend on them, on the three systems.
+# Safe for pull requests from forks: a token that only reads, no secrets, and nothing from the
+# pull request put into a script's text (tests/test_workflows.py checks it).
+on:
+  pull_request:
+    paths: ["registry/**", "consumers/**", "tools/**", ".github/**", "MUD_REF"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Find what to build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      # The merge of the pull request into its base, as the builds see it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: plan
+        name: Find the changed entries and check their sources
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          matrix="$(python3 tools/plan.py pull-request --base "${BASE}" --out plan.json)"
+          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+          cat plan.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: plan
+          path: plan.json
+
+  build:
+    name: ${{ matrix.label }}
+    needs: plan
+    if: needs.plan.outputs.matrix != ''
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    uses: ./.github/workflows/libraries.yml
+    with:
+      system: ${{ matrix.system }}
+      os: ${{ matrix.os }}
+      container: ${{ matrix.container }}
+      jobs: ${{ toJSON(matrix.jobs) }}
+
+  report:
+    name: Result
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: artifacts
+
+      - name: Write the table
+        run: |
+          set -o pipefail
+          python3 tools/plan.py report --plan artifacts/plan/plan.json --results artifacts | tee -a "${GITHUB_STEP_SUMMARY}"

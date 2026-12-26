@@ -1,0 +1,43 @@
+name: Prepare the machine
+description: >-
+  What the libraries are built with: a compiler, CMake and Ninja, the programs some recipes run, and
+  on Linux the headers of what the platform itself provides (windows, sound, devices). No library
+  of the index is installed.
+runs:
+  using: composite
+  steps:
+    - name: Linux
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        apt-get update -q
+        apt-get install -y -q --no-install-recommends \
+          build-essential bzip2 ca-certificates cmake curl git gperf m4 nasm ninja-build pkg-config \
+          python3 python3-pip xz-utils zstd \
+          libasound2-dev libdbus-1-dev libdrm-dev libegl-dev libgbm-dev libgl-dev libglx-dev \
+          libpulse-dev libudev-dev libwayland-dev libx11-dev libxcursor-dev libxext-dev \
+          libxfixes-dev libxi-dev libxinerama-dev libxkbcommon-dev libxrandr-dev libxrender-dev \
+          libxss-dev libxtst-dev wayland-protocols
+        python3 -m pip install --break-system-packages --no-cache-dir 'meson>=1.4,<2'
+
+    - name: macOS
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        for program in ninja cmake gperf nasm meson; do
+          command -v "$program" > /dev/null || brew install "$program"
+        done
+
+    - name: Windows
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        git config --global core.longpaths true
+        # The scanner reads every file a build writes; it doubles build times on the runner.
+        Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+        foreach ($program in 'ninja', 'gperf') {
+          if (-not (Get-Command $program -ErrorAction SilentlyContinue)) { choco install $program --no-progress -y }
+        }
+        if (-not (Get-Command meson -ErrorAction SilentlyContinue)) { python -m pip install --disable-pip-version-check --quiet meson }

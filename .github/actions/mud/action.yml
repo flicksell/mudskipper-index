@@ -1,0 +1,38 @@
+name: Build mud
+description: >-
+  Builds the mud of the commit in MUD_REF, in Release, as build/mud. mudskipper's own script does
+  it, through ccache, whose cache is kept between runs.
+runs:
+  using: composite
+  steps:
+    - name: Fetch mudskipper
+      shell: bash
+      run: |
+        git init --quiet mudskipper
+        git -C mudskipper fetch --quiet --depth 1 https://github.com/flicksell/mudskipper "$(tr -d '\r\n' < MUD_REF)"
+        git -C mudskipper checkout --quiet FETCH_HEAD
+
+    # The same commit is saved once; another starts from the newest cache there is. ccache takes
+    # an object only when the compiler, its arguments and every file it reads are the same.
+    - name: Restore the compiler cache
+      id: cache
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: mudskipper/.ccache
+        key: mud-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MUD_REF') }}
+        restore-keys: mud-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Configure and build
+      shell: bash
+      run: |
+        python=python3; if [ "$RUNNER_OS" = Windows ]; then python=python; fi
+        "$python" mudskipper/.github/actions/build-mud/build.py --type Release --targets mud --folder build
+
+    # A cache that a pull request saves serves that pull request alone, and takes the place of others.
+    - name: Save the compiler cache
+      if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && !cancelled()
+      continue-on-error: true
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: mudskipper/.ccache
+        key: ${{ steps.cache.outputs.cache-primary-key }}

@@ -1,0 +1,93 @@
+name: Corpus
+
+# Started by hand: builds a selection of the index or all of it. status/update.py takes the results
+# of a run on main into status/status.json.
+on:
+  workflow_dispatch:
+    inputs:
+      libraries:
+        description: "Names with commas between them, or: all"
+        required: true
+        type: string
+      systems:
+        description: "Of linux, windows, macos"
+        required: false
+        default: "linux,windows,macos"
+        type: string
+      shards:
+        description: "Jobs on each system. The whole index takes about 6"
+        required: false
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan the jobs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - id: plan
+        name: Plan the jobs
+        env:
+          LIBRARIES: ${{ inputs.libraries }}
+          SYSTEMS: ${{ inputs.systems }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          matrix="$(python3 tools/plan.py corpus --libraries "${LIBRARIES}" --systems "${SYSTEMS}" --shards "${SHARDS}")"
+          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+
+  build:
+    name: ${{ matrix.label }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    uses: ./.github/workflows/libraries.yml
+    with:
+      system: ${{ matrix.system }}
+      os: ${{ matrix.os }}
+      container: ${{ matrix.container }}
+      jobs: ${{ toJSON(matrix.jobs) }}
+
+  merge:
+    name: Result
+    needs: [plan, build]
+    # A job that ran out of time leaves the others' results.
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: results-*
+          path: artifacts
+
+      - name: Merge the results of each system
+        run: |
+          set -o pipefail
+          for system in linux windows macos; do
+            if compgen -G "artifacts/results-${system}-*/results.json" > /dev/null; then
+              echo "## ${system}" >> "${GITHUB_STEP_SUMMARY}"
+              python3 tools/corpus.py --merge artifacts/results-"${system}"-* --out "merged/${system}" | tee -a "${GITHUB_STEP_SUMMARY}"
+            fi
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: corpus-merged
+          path: merged
+          if-no-files-found: error
+          retention-days: 90
