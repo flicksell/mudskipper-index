@@ -367,6 +367,7 @@ uthash 2.4.0 include=utarray.h,uthash.h,utlist.h,utringbuffer.h,utstack.h,utstri
 uwebsockets 20.81.0 include=App.h,AsyncSocket.h,AsyncSocketData.h,BloomFilter.h,ChunkedEncoding.h,ClientApp.h,Http3App.h,Http3Context.h,Http3ContextData.h,Http3Request.h,Http3Response.h,Http3ResponseData.h,HttpCache.h,HttpContext.h,HttpContextData.h,HttpErrors.h,HttpParser.h,HttpResponse.h,HttpResponseData.h,HttpRouter.h,LocalCluster.h,Loop.h,LoopData.h,MessageParser.h,MoveOnlyFunction.h,Multipart.h,PerMessageDeflate.h,ProxyParser.h,QueryParser.h,TopicTree.h,Utilities.h,WebSocket.h,WebSocketContext.h,WebSocketContextData.h,WebSocketData.h,WebSocketExtensions.h,WebSocketHandshake.h,WebSocketProtocol.h
 v-hacd 4.1.0 include=VHACD.h
 vk-bootstrap 1.4.370 include=VkBootstrap.h,VkBootstrapDispatch.h,VkBootstrapFeatureChain.h,VkBootstrapFeatureChain.inl
+vk-bootstrap 1.4.372 include=VkBootstrap.h,VkBootstrapDispatch.h,VkBootstrapFeatureChain.h,VkBootstrapFeatureChain.inl
 volk 1.4.370.0 include=volk.c,volk.h
 vulkan-headers 1.4.370.0 include=vk_video,vulkan
 vulkan-memory-allocator 3.5.0 include=vk_mem_alloc.h

@@ -49,9 +49,9 @@ The example of a library includes its headers and calls it. A library works on a
 
 | System | Build and run | Fail | Not for this system | Not tested yet |
 |---|---:|---|---:|---:|
-| Linux, GNU 13.3.0 | 374 | 0 | 6 | 1 |
-| Windows, MSVC 19.52.37032.0 | 360 | 0 | 20 | 1 |
-| macOS, AppleClang 17.0.0 | 367 | 2: cairo, jemalloc | 11 | 1 |
+| Linux, GNU 13.3.0 | 375 | 0 | 6 | 0 |
+| Windows, MSVC 19.52.37032.0 | 361 | 0 | 20 | 0 |
+| macOS, AppleClang 17.0.0 | 368 | 2: cairo, jemalloc | 11 | 0 |
 <!-- /numbers -->
 
 A pull request that changes a library builds it, and the libraries that depend on it, on all three systems. When it is merged, the same is built again and what came of it is written into [measured/results.json](measured/results.json): the newest result of each version on each system, with the run it comes from, the compiler, the time and the disk space it took.
