@@ -1,8 +1,12 @@
 ## Use it
 
-`mud add pybind11` alone does not build: pybind11's CMake package is made for one Python and takes that Python's development files from the machine, and `mud` has none to give. Write this into `mud.toml` instead, which asks for the headers alone:
+`mud add pybind11` alone does not build: pybind11's CMake package is made for one Python and takes that Python's development files from the machine, and `mud` has none to give. Write this into `mud.toml` instead, which asks for the headers alone and lets your project use the machine's Python:
 
 ```toml
+[cmake]
+root = "CMakeLists.txt"
+from-machine = ["Python"]
+
 [dependencies]
 pybind11 = { find-variables = { PYBIND11_NOPYTHON = true } }
 ```
