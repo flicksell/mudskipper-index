@@ -285,12 +285,32 @@ class Results(unittest.TestCase):
         self.assertIn("| no result | no result | no result |", text[none:rest])
         self.assertIn("Nothing waits.", releases.overview("o/r", [], {}, {}, index))
 
+    def test_a_breaking_release_has_a_section_of_its_own(self):
+        index = {name: a_library(name, ["1.0"]) for name in ("fails", "greet", "host", "never")}
+        index["never"].breaks_at = 0
+        good, bad = (True, "builds"), (False, "fails")
+        waiting = [a_branch("1.1", name="greet"), *(a_branch("2.0", name=name) for name in ("fails", "host", "never"))]
+        builds = {one.branch: Build(dict.fromkeys(releases.plan.SYSTEMS, bad if one.name == "fails" else good))
+                  for one in waiting}
+        text = releases.overview("o/r", waiting, builds, {}, index)
+        ready, breaking = text.index("## Ready to merge: 2"), text.index("## Breaking releases: 2")
+        self.assertLess(ready, breaking)
+        self.assertNotIn("Settings need a change", text)
+        for name in ("greet 1.1", "never 2.0"):
+            self.assertIn(f"| [{name}](https://example.com/r) |", text[ready:breaking])
+        for name in ("host 2.0", "fails 2.0"):
+            self.assertIn(f"| [{name}](https://example.com/r), breaking |", text[breaking:])
+        self.assertIn("`mud update` stops before one", text[breaking:])
+
     def test_the_result_takes_its_place_in_a_pull_request(self):
         index = library.load_index(REPO)
         body = releases.description(a_branch("99.0", name="cpptrace"), index, Build({}))
         self.assertIn("[cpptrace 99.0](https://example.com/r) was released on 2027-01-04.", body)
         self.assertIn("[What changed since 1.0](https://example.com/c)", body)
         self.assertIn("has `vendor` of its own", body)
+        self.assertIn("**It is a breaking release**: code written for ", body)
+        same = releases.description(a_branch("1.99", name="cpptrace"), index, Build({}))
+        self.assertNotIn("breaking release", same)
         once = releases.with_result(body + "A note.", "fails")
         self.assertNotIn("has not come to an end yet", once)
         self.assertTrue(once.rstrip().endswith("A note."))
