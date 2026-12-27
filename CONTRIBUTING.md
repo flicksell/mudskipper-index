@@ -105,6 +105,8 @@ options = { FOO_IDN = { unset = true }, FOO_OLD_TLS = false }
 
 A version may also have an `example/` of its own, in place of the library's, and a `notes.md` that is shown after the library's.
 
+The new releases of most libraries [come by themselves](#new-releases).
+
 ### A version nobody should use
 
 ```toml
@@ -114,6 +116,34 @@ withdrawn = "writes past the end of its buffer: https://example.com/greet/issues
 This line in its `source.toml` keeps it from anyone new. Who has pinned it still builds, and is told the reason once. Write it for them: what is wrong, and where to read more. A withdrawn version is not built any more.
 
 A library that begins to count anew, from `20190702` to `1.0`, needs it too, since 20190702 is the higher number. Say then that nothing is wrong: `withdrawn = "nothing is wrong with it: the library counts from 1.0 since, which mud cannot compare with this number"`.
+
+## New releases
+
+The **Releases** workflow looks once a day where each library comes from, and opens a pull request for a release that is newer than the newest version here. It adds the `source.toml` of that version and nothing else. The library, and those that depend on it, are then built on the three systems with the settings as they are, and the result is written into the pull request.
+
+- [**Those that build**](https://github.com/flicksell/mudskipper-index/pulls?q=is%3Apr+is%3Aopen+head%3Aupdate%2F+status%3Asuccess) are for a maintainer to read and merge.
+- [**Those that fail**](https://github.com/flicksell/mudskipper-index/pulls?q=is%3Apr+is%3Aopen+head%3Aupdate%2F+status%3Afailure) are libraries whose settings no longer fit. This is the list to take work from.
+
+To take one, make a branch from the pull request's, change what the build says is wrong, and open a pull request of your own from it. Say which one it takes the place of. A maintainer can push to the branch itself, and the checks start again.
+
+### What counts as a release
+
+- **A tag written as the last one was.** Beside `v1.2.3` that is `v1.3.0`, but neither `v1.3.0-rc1` nor `docs-1.3.0`. When a library begins to write its tags in another way, only the release that GitHub shows as its latest is found, as `1.3.0` or `v1.3.0`.
+- **Not a pre-release**, by its tag or because the library's release page says so.
+- **Higher than the newest version here**, by the order `mud` has for versions.
+- **From the line the index is on**, the versions with the same first number, unless it is the library's latest release.
+- **For an archive**, the same address with the new version in it. The release waits until the archive is there.
+
+There is one pull request for each library. A newer release takes the place of the one in it, unless somebody has pushed to its branch. A run opens at most five, those that have been out the longest first.
+
+**A release that should not come in**: close its pull request. It is not opened again, and the next release gets one of its own.
+
+### What is not watched
+
+Each run ends with a list of the libraries it cannot watch, and why:
+
+- **A library without releases**, whose version is the date of a commit. Its new versions are added [by hand](#add-a-version).
+- **An archive from a server that is not GitHub**, when nothing says where the library is developed. `repositories` in its `library.toml` with the address of its git repository is enough, when the tags there hold the version.
 
 ## Names
 
@@ -215,6 +245,7 @@ An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` an
 |---|---|---|
 | **Check** | Every push and pull request | The files parse and fit together, folders are named after what is in them, every version is pinned, every library has a description, a licence, categories and an example, and is short or says why not. Every patch says why it is there. Links in notes lead somewhere |
 | **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
+| **Update** | A pull request for a new release | Both of the above, started by the workflow that opened it |
 | **Main** | After the merge | The same builds again. What they found goes into `measured/` |
 | **Corpus** | Started by a maintainer | Any part of the index, or all of it |
 
@@ -234,6 +265,14 @@ A pull request from a fork runs with a token that can only read, and has no secr
 - A patch meets the rules above, and does what its first line says and nothing else.
 
 ## For maintainers
+
+**New releases.** Merge [those that build](https://github.com/flicksell/mudskipper-index/pulls?q=is%3Apr+is%3Aopen+head%3Aupdate%2F+status%3Asuccess), after a look at what changed upstream: a new licence or dependency does not fail a build. The workflow also runs by hand, for some libraries or with another number of pull requests:
+
+```sh
+gh workflow run releases.yml -f libraries=fmt,zlib -f most=2
+```
+
+It needs the setting **Allow GitHub Actions to create and approve pull requests** (Settings, Actions, General).
 
 **Results.** Start the **Corpus** workflow on `main` with names, or `all`. It writes what it finds into `measured/` and the table of the README:
 

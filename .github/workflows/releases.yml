@@ -1,0 +1,86 @@
+name: Releases
+
+# Once a day: looks for releases of the libraries that the index does not have, and opens a pull
+# request for each, a few at a time. By hand also for some libraries. CONTRIBUTING.md, "New
+# releases", says what becomes of them.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      libraries:
+        description: "Names with commas between them, or: all"
+        required: false
+        default: "all"
+        type: string
+      most:
+        description: "At most this many pull requests"
+        required: false
+        default: "5"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: releases
+  cancel-in-progress: false
+
+jobs:
+  find:
+    name: Look for releases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      count: ${{ steps.find.outputs.count }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - id: find
+        name: Look for releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIBRARIES: ${{ inputs.libraries || 'all' }}
+          # How many pull requests one run opens or writes over: each is a build on three systems.
+          MOST: ${{ inputs.most || '5' }}
+        run: |
+          python3 tools/releases.py find --libraries "${LIBRARIES}" --most "${MOST}" --out releases.json > found.md
+          cat found.md
+          cat found.md >> "${GITHUB_STEP_SUMMARY}"
+          echo "count=$(python3 -c 'import json; print(len(json.load(open("releases.json"))))')" >> "${GITHUB_OUTPUT}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: releases
+          path: releases.json
+
+  open:
+    name: Open the pull requests
+    needs: find
+    if: needs.find.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # the branch
+      pull-requests: write
+      actions: write # starts update.yml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: releases
+          path: found
+
+      - name: Open the pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 tools/releases.py open found/releases.json | tee -a "${GITHUB_STEP_SUMMARY}"
