@@ -1,8 +1,8 @@
 name: Releases
 
-# Once a day: looks for releases of the libraries that the index does not have, and opens a pull
-# request for each, a few at a time. By hand also for some libraries. CONTRIBUTING.md, "New
-# releases", says what becomes of them.
+# Once a day: looks for releases of the libraries that the index does not have, puts each on a branch
+# and starts its build, a few at a time, and lists them in the issue "New versions waiting". By hand
+# also for some libraries. CONTRIBUTING.md, "New releases", says what becomes of them.
 on:
   schedule:
     - cron: "17 4 * * *"
@@ -14,7 +14,7 @@ on:
         default: "all"
         type: string
       most:
-        description: "At most this many pull requests"
+        description: "At most this many new ones"
         required: false
         default: "5"
         type: string
@@ -35,25 +35,22 @@ jobs:
       contents: read
       pull-requests: read
       actions: read
-    outputs:
-      count: ${{ steps.find.outputs.count }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      - id: find
-        name: Look for releases
+      - name: Look for releases
         env:
           GH_TOKEN: ${{ github.token }}
           LIBRARIES: ${{ inputs.libraries || 'all' }}
-          # How many pull requests one run opens or writes over: each is a build on three systems.
+          # How many one run takes on: each is a build on three systems.
           MOST: ${{ inputs.most || '5' }}
         run: |
           python3 tools/releases.py find --libraries "${LIBRARIES}" --most "${MOST}" --out releases.json > found.md
           cat found.md
           cat found.md >> "${GITHUB_STEP_SUMMARY}"
-          echo "count=$(python3 -c 'import json; print(len(json.load(open("releases.json"))))')" >> "${GITHUB_OUTPUT}"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -61,26 +58,30 @@ jobs:
           path: releases.json
 
   open:
-    name: Open the pull requests
+    name: Make the branches
     needs: find
-    if: needs.find.outputs.count != '0'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      contents: write # the branch
-      pull-requests: write
+      contents: write # the branches
       actions: write # starts update.yml
+      issues: write
+      pull-requests: write
+      statuses: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: releases
           path: found
 
-      - name: Open the pull requests
+      - name: Make the branches and write the issue
         env:
           GH_TOKEN: ${{ github.token }}
+          MOST: ${{ inputs.most || '5' }}
         run: |
           set -o pipefail
-          python3 tools/releases.py open found/releases.json | tee -a "${GITHUB_STEP_SUMMARY}"
+          python3 tools/releases.py open found/releases.json --most "${MOST}" | tee -a "${GITHUB_STEP_SUMMARY}"

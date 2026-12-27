@@ -119,12 +119,14 @@ A library that begins to count anew, from `20190702` to `1.0`, needs it too, sin
 
 ## New releases
 
-The **Releases** workflow looks once a day where each library comes from, and opens a pull request for a release that is newer than the newest version here. It adds the `source.toml` of that version and nothing else. The library, and those that depend on it, are then built on the three systems with the settings as they are, and the result is written into the pull request.
+The **Releases** workflow looks once a day where each library comes from. A release that is newer than the newest version here gets a branch, `update/<library>-<version>`, which adds the `source.toml` of that version and nothing else. The library, and those that depend on it, are then built on the three systems with the settings as they are.
 
-- [**Those that build**](https://github.com/flicksell/mudskipper-index/pulls?q=is%3Apr+is%3Aopen+head%3Aupdate%2F+status%3Asuccess) are for a maintainer to read and merge.
-- [**Those that fail**](https://github.com/flicksell/mudskipper-index/pulls?q=is%3Apr+is%3Aopen+head%3Aupdate%2F+status%3Afailure) are libraries whose settings no longer fit. This is the list to take work from.
+The issue [**New versions waiting**](https://github.com/flicksell/mudskipper-index/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22New+versions+waiting%22) lists them all, with the result on each system:
 
-To take one, make a branch from the pull request's, change what the build says is wrong, and open a pull request of your own from it. Say which one it takes the place of. A maintainer can push to the branch itself, and the checks start again.
+- **Ready to merge**: it builds everywhere. A maintainer opens its pull request with the link in its row, reads and merges it.
+- **Settings need a change**: it fails somewhere, and the row says how. This is the list to take work from.
+
+To take one, make a branch from the one in the list, change what the build says is wrong, and open a pull request of your own. A maintainer can push to the branch itself, which the next run builds again.
 
 ### What counts as a release
 
@@ -134,9 +136,9 @@ To take one, make a branch from the pull request's, change what the build says i
 - **From the line the index is on**, the versions with the same first number, unless it is the library's latest release.
 - **For an archive**, the same address with the new version in it. The release waits until the archive is there.
 
-There is one pull request for each library. A newer release takes the place of the one in it, unless somebody has pushed to its branch. A run opens at most five, those that have been out the longest first.
+One version of a library waits at a time. A newer release takes the place of the one before, whose branch is deleted, unless somebody has pushed to it. A branch that is merged is deleted too. A run takes on at most five releases, those that have been out the longest first.
 
-**A release that should not come in**: close its pull request. It is not opened again, and the next release gets one of its own.
+**A release that should not come in**: open its pull request and close it. The branch is deleted, and it does not come back. The next release does.
 
 ### What is not watched
 
@@ -245,7 +247,7 @@ An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` an
 |---|---|---|
 | **Check** | Every push and pull request | The files parse and fit together, folders are named after what is in them, every version is pinned, every library has a description, a licence, categories and an example, and is short or says why not. Every patch says why it is there. Links in notes lead somewhere |
 | **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
-| **Update** | A pull request for a new release | Both of the above, started by the workflow that opened it |
+| **Update** | A branch with a new release | Both of the above, started by the workflow that made it |
 | **Main** | After the merge | The same builds again. What they found goes into `measured/` |
 | **Corpus** | Started by a maintainer | Any part of the index, or all of it |
 
@@ -266,13 +268,13 @@ A pull request from a fork runs with a token that can only read, and has no secr
 
 ## For maintainers
 
-**New releases.** Merge [those that build](https://github.com/flicksell/mudskipper-index/pulls?q=is%3Apr+is%3Aopen+head%3Aupdate%2F+status%3Asuccess), after a look at what changed upstream: a new licence or dependency does not fail a build. The workflow also runs by hand, for some libraries or with another number of pull requests:
+**New releases.** Open [New versions waiting](https://github.com/flicksell/mudskipper-index/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22New+versions+waiting%22) and merge what is ready, after a look at what changed upstream: a new licence or dependency does not fail a build. The workflow also runs by hand, for some libraries or with another number of releases:
 
 ```sh
 gh workflow run releases.yml -f libraries=fmt,zlib -f most=2
 ```
 
-It needs the setting **Allow GitHub Actions to create and approve pull requests** (Settings, Actions, General), first of the organisation and then of this repository.
+Where **Allow GitHub Actions to create and approve pull requests** is set (Settings, Actions, General, of the organisation and then of this repository), the workflow opens the pull requests itself, and the issue links to them.
 
 **Results.** Start the **Corpus** workflow on `main` with names, or `all`. It writes what it finds into `measured/` and the table of the README:
 

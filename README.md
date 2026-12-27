@@ -62,7 +62,7 @@ A folder with two small files and a program of a few lines: [CONTRIBUTING.md](CO
 
 ## Keep a library current
 
-Once a day a workflow looks for new releases and opens a pull request for each, which builds it on the three systems. One that builds waits for a maintainer. One that fails needs somebody to change the library's settings, and you can be that somebody: [New releases](CONTRIBUTING.md#new-releases) says how.
+Once a day a workflow looks for new releases and builds each on the three systems. One that builds waits for a maintainer to merge it. One that fails needs somebody to change the library's settings, and you can be that somebody: [New releases](CONTRIBUTING.md#new-releases) says how.
 
 ## What is here
 

@@ -16,7 +16,7 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import library  # noqa: E402
 import releases  # noqa: E402
-from releases import Release, Tag, Upstream  # noqa: E402
+from releases import Build, Release, Tag, Upstream, Waiting  # noqa: E402
 
 RECORDED = json.loads((REPO / "tests" / "releases.json").read_text(encoding="utf-8"))
 ONES = "1" * 40
@@ -162,59 +162,122 @@ def a_release(**changed):
                       "text": 'version = "1.1"\n', "date": "2027-01-04T10:00:00Z", "link": "https://example.com/r", **changed})
 
 
+def a_branch(version, name="greet", head=ONES, ours=True):
+    release = a_release(name=name, version=version, compare="https://example.com/c")
+    return Waiting(name, version, head, ours, releases.message(release).strip())
+
+
 def a_pull_request(number, version, **changed):
-    return {"number": number, "title": f"greet {version}", "headRefName": "update/greet", "isCrossRepository": False,
-            "headRefOid": ONES, "mergedAt": None,
-            "files": [{"path": f"libraries/greet/versions/{version}/source.toml"}], **changed}
+    return {"number": number, "headRefName": f"update/greet-{version}", "isCrossRepository": False, "headRefOid": ONES,
+            "mergedAt": None, "files": [{"path": f"libraries/greet/versions/{version}/source.toml"}], **changed}
 
 
-class PullRequests(unittest.TestCase):
-    def on(self, release, opened=(), closed=(), answer=None):
-        with mock.patch.object(releases, "gh", return_value=answer):
-            return releases.on_github(release, "o/r", list(opened), list(closed))
+class Branches(unittest.TestCase):
+    def needed(self, release, there=(), opened=(), closed=(), runs=0):
+        with mock.patch.object(releases, "gh", return_value={"total_count": runs}):
+            return releases.needed(release, "o/r", list(there), list(opened), list(closed))
 
-    def test_none_is_open(self):
-        release = a_release()
-        self.assertTrue(self.on(release, [a_pull_request(1, "1.0", headRefName="other")]))
-        self.assertEqual(release.number, 0)
+    def test_what_is_made(self):
+        self.assertTrue(self.needed(a_release()))
+        self.assertTrue(self.needed(a_release(), [a_branch("1.0.5"), a_branch("9", name="other", ours=False)]))
+        with self.assertRaisesRegex(releases.Skip, "update/greet-1.0.5 has commits of a person"):
+            self.needed(a_release(), [a_branch("1.0.5", ours=False)])
 
-    def test_one_is_open_for_an_older_version(self):
-        release = a_release()
-        self.assertTrue(self.on(release, [a_pull_request(7, "1.0.5")], answer=[{"author": {"login": releases.BOT}}]))
-        self.assertEqual((release.number, release.head, release.build_only), (7, ONES, False))
-        for author in ({"login": "somebody"}, None):
-            with self.assertRaisesRegex(releases.Skip, "#7 .* commits of a person"):
-                self.on(a_release(), [a_pull_request(7, "1.0.5")],
-                        answer=[{"author": {"login": releases.BOT}}, {"author": author}])
+    def test_one_that_is_there_is_built_once(self):
+        for ours in (True, False):  # what a person pushed is built too
+            release = a_release()
+            self.assertTrue(self.needed(release, [a_branch("1.1", ours=ours)]))
+            self.assertTrue(release.build_only)
+            self.assertFalse(self.needed(a_release(), [a_branch("1.1", ours=ours)], runs=1))
 
-    def test_one_is_open_for_this_version(self):
-        self.assertFalse(self.on(a_release(), [a_pull_request(7, "1.1")], answer={"total_count": 1}))
-        release = a_release()
-        self.assertTrue(self.on(release, [a_pull_request(7, "1.1")], answer={"total_count": 0}))
-        self.assertTrue(release.build_only)
-
-    def test_somebody_adds_it(self):
+    def test_a_pull_request_of_somebody(self):
         for changed in ({"headRefName": "mine"}, {"isCrossRepository": True}):
             with self.assertRaisesRegex(releases.Skip, "#3 adds it"):
-                self.on(a_release(), [a_pull_request(3, "1.1", **changed)])
-
-    def test_one_was_closed(self):
+                self.needed(a_release(), opened=[a_pull_request(3, "1.1", **changed)])
         with self.assertRaisesRegex(releases.Skip, "#4 was closed without a merge"):
-            self.on(a_release(), closed=[a_pull_request(4, "1.1")])
-        self.assertTrue(self.on(a_release(), closed=[a_pull_request(4, "1.0.5"), a_pull_request(5, "1.1", mergedAt="x")]))
+            self.needed(a_release(), closed=[a_pull_request(4, "1.1")])
+        self.assertTrue(self.needed(a_release(), closed=[a_pull_request(4, "1.0.5"), a_pull_request(5, "1.1", isCrossRepository=True)]))
 
-    def test_the_result_takes_its_place(self):
-        body = releases.description(a_release(own=["`patches/`"]))
-        self.assertIn("released on 2027-01-04", body)
-        self.assertIn("1.0 has `patches/` of its own", body)
-        self.assertIn("has not finished yet", body)
+    def test_what_is_deleted(self):
+        index = {"greet": a_library("greet", ["1.0", "1.2"])}
+
+        def deleted(*waiting, opened=(), closed=()):
+            return [(one.version, why) for one, why in releases.done_with(list(waiting), index, set(opened), list(closed))]
+
+        self.assertEqual(deleted(a_branch("1.3")), [])
+        self.assertEqual(deleted(a_branch("1.3"), a_branch("1.4")), [("1.3", "1.4 waits")])
+        self.assertEqual(deleted(a_branch("1.1"), a_branch("1.2")), [("1.1", "the index has 1.2"), ("1.2", "the index has it")])
+        self.assertEqual(deleted(a_branch("1.3"), closed=[a_pull_request(4, "1.3")]), [("1.3", "#4 was closed without a merge")])
+        self.assertEqual(deleted(a_branch("1.3"), opened=["update/greet-1.3"], closed=[a_pull_request(4, "1.3")]), [])
+        # What a person committed is kept until it is merged as it stands.
+        for one in (a_branch("1.1", ours=False), a_branch("1.2", ours=False)):
+            self.assertEqual(deleted(one, a_branch("1.4")), [])
+        merged = a_pull_request(4, "1.2", mergedAt="x")
+        self.assertEqual(deleted(a_branch("1.2", ours=False), closed=[merged]), [("1.2", "merged")])
+        self.assertEqual(deleted(a_branch("1.2", ours=False, head="2" * 40), closed=[merged]), [])
+
+    def test_a_branch_says_its_library(self):
+        index = dict.fromkeys(("zlib", "zlib-ng", "json-c", "sdl2"))
+        lines = "".join(f"{ONES} update/{rest}\n" for rest in ("zlib-ng-2.4.0", "zlib-1.5", "json-c-0.20", "sdl2-fix", "nobody-1.0"))
+        with mock.patch.object(releases.plan, "git", return_value=mock.Mock(stdout=lines)) as git:
+            git.side_effect = lambda what, *_: mock.Mock(stdout=lines if what == "for-each-ref" else "")
+            self.assertEqual([(one.name, one.version) for one in releases.branches(index)],
+                             [("zlib-ng", "2.4.0"), ("zlib", "1.5"), ("json-c", "0.20")])
+
+
+class Results(unittest.TestCase):
+    PLAN = {"entries": {"greet": {"why": "changed", "pin_ok": True, "pin": "tag `1.1`", "example": True,
+                                  "systems": ["linux", "windows", "macos"]},
+                        "host": {"why": "uses greet", "systems": ["linux", "macos"]}}}
+    PASS = {"result": "pass", "seconds": 12.3}
+    FAIL = {"result": "fail", "failed_stage": "build", "error_line": "error: no `x` | @somebody"}
+
+    def test_a_line_for_each_system(self):
+        results = {"linux": {"greet": self.PASS, "host": self.PASS}, "windows": {"greet": self.FAIL},
+                   "macos": {"greet": self.PASS, "host": self.FAIL}}
+        found = releases.findings(self.PLAN, results, "success")
+        self.assertEqual(found, {
+            "linux": (True, "builds and runs, 12 s, and 1 that use it"),
+            "windows": (False, "mud build fails: error: no x | @somebody"),
+            "macos": (False, "host, which uses it: mud build fails: error: no x | @somebody")})
+        self.assertEqual(releases.findings(self.PLAN, {**results, "linux": {}}, "success")["linux"],
+                         (False, "no result (and 1 more)"))
+        self.assertEqual({text for _, text in releases.findings(self.PLAN, results, "failure").values()},
+                         {"the check of the files fails"})
+
+    def test_the_issue(self):
+        index = {name: a_library(name, ["1.0"]) for name in ("greet", "host", "other", "tail")}
+        good, bad = (True, "builds and runs, 1 s"), (False, "mud build fails: a | b @c <d>")
+        waiting = [a_branch("1.1", name=name) for name in index]
+        builds = {"update/greet-1.1": Build(dict.fromkeys(releases.plan.SYSTEMS, good), "https://run/1"),
+                  "update/host-1.1": Build({"linux": good, "windows": bad, "macos": good}, "https://run/2"),
+                  "update/other-1.1": Build({}, "https://run/3"), "update/tail-1.1": Build({}, "https://run/4", True)}
+        text = releases.overview("o/r", waiting, builds, {"update/host-1.1": 8}, index)
+        ready, change, rest = text.index("## Ready to merge: 1"), text.index("## Settings need a change: 2"), text.index("## Not built yet: 1")
+        self.assertLess(ready, change)
+        self.assertLess(change, rest)
+        self.assertIn("| [greet 1.1](https://example.com/r) | 1.0 | builds and runs, 1 s |", text[ready:change])
+        self.assertIn("https://github.com/o/r/compare/main...update/greet-1.1?expand=1&title=greet%201.1&body=", text[ready:change])
+        self.assertIn("| **mud build fails: a \\| b &#64;c &lt;d&gt;** |", text[change:rest])
+        self.assertIn("[#8](https://github.com/o/r/pull/8)", text[change:rest])
+        self.assertIn("did not come to an end", text[change:rest])
+        self.assertIn("Nothing waits.", releases.overview("o/r", [], {}, {}, index))
+
+    def test_the_result_takes_its_place_in_a_pull_request(self):
+        index = library.load_index(REPO)
+        body = releases.description(a_branch("99.0", name="cpptrace"), index, Build({}))
+        self.assertIn("[cpptrace 99.0](https://example.com/r) was released on 2027-01-04.", body)
+        self.assertIn("[What changed since 1.0](https://example.com/c)", body)
+        self.assertIn("has `vendor` of its own", body)
         once = releases.with_result(body + "A note.", "fails")
-        self.assertNotIn("has not finished yet", once)
+        self.assertNotIn("has not come to an end yet", once)
         self.assertTrue(once.rstrip().endswith("A note."))
         self.assertEqual(releases.with_result(once, "fails"), once)
         self.assertIn("works", releases.with_result("text of a person", "works"))
 
-    def test_a_run_opens_as_many_as_it_may(self):
+
+class Runs(unittest.TestCase):
+    def test_a_run_takes_on_as_many_as_it_may(self):
         # GitHub answers every question with nothing; the releases are of three libraries of the index.
         dates = {"zlib": "2027-01-03", "fmt": "2027-01-01", "zstd": "2027-01-02"}
 
@@ -224,7 +287,8 @@ class PullRequests(unittest.TestCase):
         out = REPO / "tests" / "found.json"
         self.addCleanup(out.unlink, missing_ok=True)
         with (mock.patch.object(releases, "ask", return_value={}), mock.patch.object(releases, "release_of", release_of),
-              mock.patch.object(releases, "pull_requests", return_value=[]), mock.patch("builtins.print") as said,
+              mock.patch.object(releases, "pull_requests", return_value=[]), mock.patch.object(releases, "fetch_branches"),
+              mock.patch.object(releases, "branches", return_value=[]), mock.patch("builtins.print") as said,
               mock.patch.dict("os.environ", GITHUB_REPOSITORY="o/r"),
               mock.patch("sys.argv", ["releases.py", "find", "--libraries", "zlib,fmt, zstd", "--most", "2", "--out", str(out)])):
             self.assertEqual(releases.main(), 0)

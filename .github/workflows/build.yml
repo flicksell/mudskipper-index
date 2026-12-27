@@ -7,7 +7,7 @@ name: Build
 on:
   pull_request:
     paths: ["libraries/**", "tools/**", ".github/**", "MUD_REF"]
-  # From update.yml, on the branch of a pull request that releases.yml opened.
+  # From update.yml, on a branch that releases.yml made.
   workflow_call:
 
 permissions:

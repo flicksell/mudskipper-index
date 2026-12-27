@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Finds the releases that the index does not have yet, and opens a pull request for each.
+"""Finds the releases that the index does not have yet, and puts each on a branch that is built.
 
   releases.py find --libraries <names or all> [--most <n>] --out <releases.json>
       Asks where each library comes from for a release newer than the newest version here, and writes
-      those to open a pull request for, at most <n>, the longest out first. Prints them, those that
-      wait, and the libraries it cannot watch, each with the reason. Changes nothing.
-  releases.py open <releases.json>
-      For each of them: a branch `update/<library>` with the version's source.toml, its pull request,
-      and the build of both (.github/workflows/update.yml).
+      those to make a branch for, at most <n>, the longest out first. Prints them, those that wait,
+      and the libraries it cannot watch, each with the reason. Changes nothing.
+  releases.py open <releases.json> [--most <n>]
+      For each of them: a branch `update/<library>-<version>` with the version's source.toml, and its
+      build (.github/workflows/update.yml). Deletes the branches that are done with, opens the pull
+      requests of the others where the repository lets a workflow do that, and writes the issue that
+      lists them all.
   releases.py result --plan <plan.json> --results <folder> --check <result of the check>
-      Writes what the build of the branch at hand found into its pull request.
+      What the build of the branch at hand found: a status of its commit for each system, then the
+      issue and the pull request's text, which are made of the branches and the statuses alone.
 
 A release is a tag written as the one of the newest version here is, whatever its numbers: beside
 `v1.2.3`, `v1.3.0` is one, and neither `v1.3.0-rc1` nor `1.3.0`. The one that GitHub shows as
@@ -22,9 +25,8 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
-import contextlib
 import hashlib
-import io
+import html
 import json
 import os
 import re
@@ -32,7 +34,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -43,6 +47,11 @@ import plan
 ROOT = Path(__file__).resolve().parent.parent
 BRANCH = "update/"
 BOT = "github-actions[bot]"
+BOT_EMAIL = f"41898282+{BOT}@users.noreply.github.com"
+ISSUE = "New versions waiting"
+GUIDE = "https://github.com/flicksell/mudskipper-index/blob/main/CONTRIBUTING.md#new-releases"
+# GitHub's limit for the text of a status.
+STATUS_LENGTH = 140
 # Repositories in one question to GitHub, which gives up on one that takes it ten seconds.
 BATCH = 10
 # Tags in its answer, the newest.
@@ -278,10 +287,7 @@ class Release:
     date: str
     link: str
     compare: str = ""
-    own: list[str] = field(default_factory=list)  # what the version before has of its own
-    number: int = 0  # the pull request to write over, 0 for a new one
-    head: str = ""  # and the commit it is at
-    build_only: bool = False
+    build_only: bool = False  # the branch is there and was never built
 
 
 def sources(one: library.Library) -> list[str]:
@@ -367,10 +373,7 @@ def release_of(one: library.Library, known: dict[str, Upstream | None]) -> Relea
             text = f'version = "{new}"\ntag = "{new_tag.name}"\nrev = "{new_tag.rev}"\n'
         else:
             text = f'version = "{new}"\nurl = "{archive_of(entry["url"], version, new, old_tag, new_tag.name)}"\n'
-        source = library.read_toml(one.newest.folder / "source.toml")
-        own = [f"`{key}`" for key in source if key not in (*library.OF_VERSION, "git")]
-        own += [f"`{path.name}/`" for path in sorted(one.newest.folder.iterdir()) if path.is_dir()]
-        return Release(one.name, one.folder.relative_to(ROOT).as_posix(), new, version, text, date, link, compare, own)
+        return Release(one.name, one.folder.relative_to(ROOT).as_posix(), new, version, text, date, link, compare)
     if all(known[url] is None for url in asked):
         raise Skip(f"{asked[0]} does not answer")
     if tag:
@@ -378,55 +381,107 @@ def release_of(one: library.Library, known: dict[str, Upstream | None]) -> Relea
     raise Skip(f"its repository has no tag for {version}, which is pinned by its {'commit' if 'git' in entry else 'archive'}")
 
 
-# ------------------------------------------------------------ the pull requests that are there
+# ------------------------------------------------------------ the branches that are there
 
 
-def on_github(release: Release, repo: str, opened: list[dict[str, Any]], closed: list[dict[str, Any]]) -> bool:
-    """Whether a pull request is to be made or built; fills in the one to write over. Raises Skip when
-    a person has a hand in it."""
+@dataclass
+class Waiting:
+    """A branch with a new version, by what git and GitHub say of it."""
+
+    name: str
+    version: str
+    head: str
+    ours: bool  # nobody but the workflow has committed to it
+    message: str = ""  # of the commit that added the version
+
+    @property
+    def branch(self) -> str:
+        return f"{BRANCH}{self.name}-{self.version}"
+
+    @property
+    def title(self) -> str:
+        return f"{self.name} {self.version}"
+
+
+def fetch_branches() -> None:
+    plan.git("fetch", "--quiet", "--prune", "origin", "+refs/heads/main:refs/remotes/origin/main",
+             f"+refs/heads/{BRANCH}*:refs/remotes/origin/{BRANCH}*")
+
+
+def index_of_main() -> dict[str, library.Library]:
+    """The index as main has it now, whichever branch the workflow is on."""
+    fetch_branches()
+    plan.git("checkout", "--quiet", "--force", "--detach", "origin/main")
+    return library.load_index(ROOT)
+
+
+def branches(index: dict[str, library.Library]) -> list[Waiting]:
+    """The branches of new versions, as fetched. One that is named otherwise is somebody's own."""
+    found = []
+    listed = plan.git("for-each-ref", "--format=%(objectname) %(refname:lstrip=3)", f"refs/remotes/origin/{BRANCH}")
+    for line in listed.stdout.splitlines():
+        head, _, branch = line.partition(" ")
+        rest = branch.removeprefix(BRANCH)
+        name = next((n for n in index if rest.startswith(f"{n}-") and library.VERSION.fullmatch(rest[len(n) + 1:])), None)
+        if name is None:
+            continue
+        commits = plan.git("log", "--reverse", "--format=%ae%x00%B%x01", f"origin/main..{head}").stdout.split("\x01")
+        made = [commit.strip("\n").split("\0") for commit in commits if commit.strip()]
+        found.append(Waiting(name, rest[len(name) + 1:], head, all(email == BOT_EMAIL for email, _ in made),
+                             next((text for email, text in made if email == BOT_EMAIL), "").strip()))
+    return found
+
+
+def message(release: Release) -> str:
+    """The commit of a branch, which says all that the issue and the pull request tell of the release."""
+    text = f"{release.name} {release.version}\n\nReleased on {release.date[:10]}: {release.link}\n"
+    return text + (f"Changes since {release.before}: {release.compare}\n" if release.compare else "")
+
+
+def said(waiting: Waiting, what: str) -> str:
+    """The date and the address after `Released on`, or the address after `Changes since`."""
+    match = re.search(rf"^{what} (\S+): (\S+)$", waiting.message, re.M)
+    return f"{match[1]} {match[2]}" if match else ""
+
+
+def was_built(repo: str, head: str) -> bool:
+    return gh(f"repos/{repo}/actions/workflows/update.yml/runs?head_sha={head}&per_page=1")["total_count"] > 0
+
+
+def needed(release: Release, repo: str, there: list[Waiting], opened: list[dict[str, Any]],
+           closed: list[dict[str, Any]]) -> bool:
+    """Whether a branch is to be made or built. Raises Skip when a person has a hand in it."""
     path = f"{release.folder}/versions/{release.version}/source.toml"
-    mine = next((pr for pr in opened if pr["headRefName"] == BRANCH + release.name and not pr["isCrossRepository"]), None)
+    branch = f"{BRANCH}{release.name}-{release.version}"
+
+    def of_the_branch(pr: dict[str, Any]) -> bool:
+        return pr["headRefName"] == branch and not pr["isCrossRepository"]
+
     for pr in opened:
-        if pr is not mine and any(file["path"] == path for file in pr["files"]):
+        if not of_the_branch(pr) and any(file["path"] == path for file in pr["files"]):
             raise Skip(f"#{pr['number']} adds it")
-    if mine is None:
-        for pr in closed:
-            if pr["headRefName"] == BRANCH + release.name and pr["title"] == title(release) and not pr["mergedAt"]:
-                raise Skip(f"#{pr['number']} was closed without a merge")
-        return True
-    release.number, release.head = mine["number"], mine["headRefOid"]
-    if any(file["path"] == path for file in mine["files"]):
-        # Normally built when it was opened, unless the run stopped in between.
-        runs = gh(f"repos/{repo}/actions/workflows/update.yml/runs?branch={BRANCH}{release.name}&per_page=1")
-        release.build_only = True
-        return runs["total_count"] == 0
-    authors = {(commit["author"] or {}).get("login") for commit in gh(f"repos/{repo}/pulls/{mine['number']}/commits")}
-    if authors != {BOT}:
-        raise Skip(f"#{mine['number']} is for an older version and has commits of a person: merge or close it first")
+    for pr in closed:
+        if of_the_branch(pr) and not pr["mergedAt"] and not any(map(of_the_branch, opened)):
+            raise Skip(f"#{pr['number']} was closed without a merge")
+    for one in there:
+        if one.name != release.name:
+            continue
+        if one.version == release.version:
+            release.build_only = True
+            return not was_built(repo, one.head)
+        if not one.ours:
+            raise Skip(f"{one.branch} has commits of a person: merge or delete it first")
     return True
 
 
 def pull_requests(repo: str, state: str, *fields: str) -> list[dict[str, Any]]:
     only = [] if state == "open" else ["--search", f"head:{BRANCH}"]
     done = subprocess.run(["gh", "pr", "list", "--repo", repo, "--state", state, "--limit", "1000", *only, "--json",
-                           ",".join(("number", "title", "headRefName", *fields))], capture_output=True, text=True, timeout=300)
+                           ",".join(("number", "headRefName", "headRefOid", "isCrossRepository", *fields))],
+                          capture_output=True, text=True, timeout=300)
     if done.returncode != 0:
         raise RuntimeError(f"gh pr list: {done.stderr.strip()}")
     return json.loads(done.stdout)
-
-
-def title(release: Release) -> str:
-    return f"{release.name} {release.version}"
-
-
-def description(release: Release) -> str:
-    parts = [f"[{title(release)}]({release.link}) was released on {release.date[:10]}. The newest version here is "
-             f"{release.before}" + (f" ([what changed since]({release.compare}))." if release.compare else "."),
-             f"This adds `{release.folder}/versions/{release.version}/source.toml` and changes nothing else:",
-             f"```toml\n{release.text}```"]
-    if release.own:
-        parts.append(f"{release.before} has {', '.join(release.own)} of its own, which this version is built without.")
-    return "\n\n".join([*parts, f"{BUILD}\nThe build on the three systems has not finished yet.\n{BUILD_END}\n"])
 
 
 def find(args: argparse.Namespace) -> int:
@@ -436,7 +491,9 @@ def find(args: argparse.Namespace) -> int:
         sys.exit(f"error: no library by this name: {', '.join(unknown)}")
     known = ask({url for name in names for url in sources(index[name])})
     repo = os.environ["GITHUB_REPOSITORY"]
-    opened = pull_requests(repo, "open", "isCrossRepository", "headRefOid", "files")
+    fetch_branches()
+    there = branches(index)
+    opened = pull_requests(repo, "open", "files")
     closed = pull_requests(repo, "closed", "mergedAt")
 
     found: list[Release] = []
@@ -452,78 +509,95 @@ def find(args: argparse.Namespace) -> int:
             unwatched.append((name, str(why)))
             continue
         try:
-            if release and on_github(release, repo, opened, closed):
+            if release and needed(release, repo, there, opened, closed):
                 found.append(release)
         except Skip as why:
-            waiting.append((title(release), str(why)))
+            waiting.append((f"{release.name} {release.version}", str(why)))
 
     chosen: list[Release] = []
     for release in sorted(found, key=lambda release: (release.date, release.name)):
         if len(chosen) >= args.most:
-            waiting.append((title(release), f"released on {release.date[:10]}: more than {args.most} in one run"))
+            waiting.append((f"{release.name} {release.version}", f"released on {release.date[:10]}: more than {args.most} in one run"))
             continue
         try:
-            if url := re.search(r'^url = "(.*)"$', release.text, re.M):
+            if not release.build_only and (url := re.search(r'^url = "(.*)"$', release.text, re.M)):
                 release.text += f'sha256 = "{sha256_of(url[1])}"\n'
         except Skip as why:
-            waiting.append((title(release), str(why)))
+            waiting.append((f"{release.name} {release.version}", str(why)))
             continue
         chosen.append(release)
     Path(args.out).write_text(json.dumps([vars(release) for release in chosen], indent=2) + "\n", encoding="utf-8")
 
-    print(f"{len(names)} libraries, {len(names) - len(unwatched)} of them watched.\n\n## To open: {len(chosen)}\n")
+    print(f"{len(names)} libraries, {len(names) - len(unwatched)} of them watched.\n\n## New: {len(chosen)}\n")
     for release in chosen:
-        what = f"writes over #{release.number}" if release.number else "a new pull request"
-        print(f"- [{title(release)}]({release.link}), {release.date[:10]}, after {release.before}: {what}")
-    for head, rows in (("Not opened", waiting), ("Not watched", unwatched)):
+        print(f"- [{release.name} {release.version}]({release.link}), {release.date[:10]}, after {release.before}")
+    for head, rows in (("Left for now", waiting), ("Not watched", unwatched)):
         print(f"\n## {head}: {len(rows)}\n")
         for name, why in rows:
             print(f"- {name}: {why}")
     return 0
 
 
-# ------------------------------------------------------------ opening one
+# ------------------------------------------------------------ the issue and the pull requests
 
 
-def open_one(release: Release, repo: str) -> str:
-    """Pushes the branch, writes the pull request and starts the build. Returns its address."""
-    branch = BRANCH + release.name
-    number = release.number
-    if not release.build_only:
-        plan.git("fetch", "--quiet", "origin", "main")
-        plan.git("checkout", "--quiet", "--force", "--detach", "FETCH_HEAD")
-        file = ROOT / release.folder / "versions" / release.version / "source.toml"
-        file.parent.mkdir(parents=True)
-        file.write_text(release.text, encoding="utf-8", newline="\n")
-        plan.git("add", "--", str(file))
-        plan.git("-c", f"user.name={BOT}", "-c", f"user.email=41898282+{BOT}@users.noreply.github.com",
-                 "commit", "--quiet", "-m", title(release))
-        # Only over what was looked at: somebody may have pushed to it meanwhile.
-        there = release.head or plan.git("ls-remote", "origin", f"refs/heads/{branch}").stdout.partition("\t")[0]
-        plan.git("push", "--quiet", f"--force-with-lease=refs/heads/{branch}:{there}", "origin", f"HEAD:refs/heads/{branch}")
-        text = {"title": title(release), "body": description(release)}
-        if number:
-            gh(f"repos/{repo}/pulls/{number}", "-X", "PATCH", body=text)
-        else:
-            number = gh(f"repos/{repo}/pulls", body={**text, "head": branch, "base": "main"})["number"]
-    # A push with the token of a workflow starts nothing by itself; this it may start.
-    gh(f"repos/{repo}/actions/workflows/update.yml/dispatches", body={"ref": branch})
-    return f"https://github.com/{repo}/pull/{number}"
+@dataclass
+class Build:
+    """What is known of the build of a commit: a line for each system, and the run."""
+
+    systems: dict[str, tuple[bool, str]]
+    run: str = ""
+    over: bool = False
+
+    @property
+    def state(self) -> str:
+        if self.systems:
+            return "works" if all(ok for ok, _ in self.systems.values()) else "fails"
+        return "fails" if self.over else "builds"
+
+    def cells(self) -> list[str]:
+        """For a table: text that comes from a compiler's output must neither end a cell nor call a person."""
+        rest = "did not come to an end" if self.over else "not built yet"
+        found = [self.systems.get(system, (False, rest)) for system in plan.SYSTEMS]
+        texts = [html.escape(text, quote=False).replace("|", "\\|").replace("@", "&#64;") for _, text in found]
+        return [text if ok or not self.systems else f"**{text}**" for (ok, _), text in zip(found, texts)]
 
 
-def open_all(args: argparse.Namespace) -> int:
-    failed = False
-    for given in json.loads(Path(args.releases).read_text(encoding="utf-8")):
-        release = Release(**given)
-        try:
-            print(f"- {title(release)}: {open_one(release, os.environ['GITHUB_REPOSITORY'])}")
-        except (RuntimeError, OSError, subprocess.SubprocessError) as error:
-            failed = True
-            print(f"- {title(release)}: **not opened**: {getattr(error, 'stderr', None) or error}")
-    return 1 if failed else 0
+def build_of(repo: str, head: str) -> Build:
+    labels = {what["label"]: system for system, what in plan.SYSTEMS.items()}
+    # The newest of each context.
+    statuses = [one for one in gh(f"repos/{repo}/commits/{head}/status")["statuses"] if one["context"] in labels]
+    if statuses:
+        return Build({labels[one["context"]]: (one["state"] == "success", one["description"] or "") for one in statuses},
+                     statuses[0]["target_url"] or "")
+    runs = gh(f"repos/{repo}/actions/workflows/update.yml/runs?head_sha={head}&per_page=1")["workflow_runs"]
+    return Build({}, runs[0]["html_url"], runs[0]["status"] == "completed") if runs else Build({})
 
 
-# ------------------------------------------------------------ what the build found
+def table(build: Build) -> str:
+    labels = [what["label"] for what in plan.SYSTEMS.values()]
+    return f"| {' | '.join(labels)} |\n|{'---|' * len(labels)}\n| {' | '.join(build.cells())} |"
+
+
+def description(one: Waiting, index: dict[str, library.Library], build: Build) -> str:
+    """The text of a pull request."""
+    before, folder = index[one.name].newest, f"libraries/{index[one.name].folder.name}"
+    date, _, link = said(one, "Released on").partition(" ")
+    since, _, compare = said(one, "Changes since").partition(" ")
+    parts = [f"[{one.title}]({link}) was released on {date}. The newest version here is {before.version}."
+             + (f" [What changed since {since}]({compare})." if compare else ""),
+             f"This adds `{folder}/versions/{one.version}/source.toml` and changes nothing else."]
+    own = [f"`{key}`" for key in library.read_toml(before.folder / "source.toml") if key not in (*library.OF_VERSION, "git")]
+    own += [f"`{path.name}/`" for path in sorted(before.folder.iterdir()) if path.is_dir()]
+    if own:
+        parts.append(f"{before.version} has {', '.join(own)} of its own, which this version is built without.")
+    return "\n\n".join([*parts, f"{BUILD}\n{build_text(build)}\n{BUILD_END}\n"])
+
+
+def build_text(build: Build) -> str:
+    says = {"works": "It builds on every system.", "fails": "**The build fails:** the settings need a change for this version.",
+            "builds": "The build has not come to an end yet."}[build.state]
+    return f"{says}\n\n{table(build)}" + (f"\n\n[The run]({build.run}) has the whole of it." if build.run else "")
 
 
 def with_result(body: str, result: str) -> str:
@@ -532,28 +606,195 @@ def with_result(body: str, result: str) -> str:
     return f"{before.rstrip()}\n\n{BUILD}\n{result}\n{BUILD_END}\n{rest.partition(BUILD_END)[2].lstrip()}"
 
 
+def overview(repo: str, waiting: list[Waiting], builds: dict[str, Build], prs: dict[str, int],
+             index: dict[str, library.Library]) -> str:
+    """The text of the issue."""
+    parts = [f"Releases that the index does not have yet, each on a branch that adds its `source.toml`. "
+             f"[How this works]({GUIDE}). A workflow writes this text over whenever something changes."]
+    for state, head in (("works", "Ready to merge"), ("fails", "Settings need a change"), ("builds", "Not built yet")):
+        rows = []
+        for one in sorted(waiting, key=lambda one: one.name):
+            build = builds[one.branch]
+            if build.state != state:
+                continue
+            link = said(one, "Released on").partition(" ")[2]
+            if one.branch in prs:
+                pull = f"[#{prs[one.branch]}](https://github.com/{repo}/pull/{prs[one.branch]})"
+            else:
+                text = urllib.parse.urlencode({"expand": 1, "title": one.title, "body": f"{link}\n\nBuild: {build.run}"},
+                                              quote_via=urllib.parse.quote)
+                pull = f"[Open the pull request](https://github.com/{repo}/compare/main...{one.branch}?{text})"
+            title = f"[{one.title}]({link})" if link else one.title
+            rows.append(f"| {title} | {index[one.name].newest.version} | {' | '.join(build.cells())} | "
+                        f"{f'[Build]({build.run})' if build.run else ''} | {pull} |")
+        if rows:
+            labels = " | ".join(what["label"] for what in plan.SYSTEMS.values())
+            parts.append("\n".join([f"## {head}: {len(rows)}", "", f"| Version | Newest here | {labels} | | |",
+                                    "|---|---|" + "---|" * (len(plan.SYSTEMS) + 2), *rows]))
+    if not waiting:
+        parts.append("Nothing waits.")
+    return "\n\n".join(parts) + "\n"
+
+
+def write_down(repo: str, make: bool = False) -> None:
+    """Brings the issue and the pull requests' texts to what the branches and the statuses say. Builds
+    that end at the same time do this side by side: who has written looks again, so that the last to
+    write has seen everything."""
+    found = [one for one in gh(f"repos/{repo}/issues?state=all&creator={urllib.parse.quote(BOT)}&per_page=100")
+             if one["title"] == ISSUE and "pull_request" not in one]
+    number, body = (found[0]["number"], found[0]["body"]) if found else (0, None)
+    if found and found[0]["state"] == "closed" and make:
+        gh(f"repos/{repo}/issues/{number}", "-X", "PATCH", body={"state": "open"})
+    for _ in range(5):
+        index = index_of_main()
+        waiting = branches(index)
+        builds = {one.branch: build_of(repo, one.head) for one in waiting}
+        opened = {pr["headRefName"]: pr for pr in pull_requests(repo, "open", "body") if not pr["isCrossRepository"]}
+        for one in waiting:
+            if pr := opened.get(one.branch):
+                text = with_result(pr["body"], build_text(builds[one.branch]))
+                if text.strip() != pr["body"].replace("\r\n", "\n").strip():
+                    gh(f"repos/{repo}/pulls/{pr['number']}", "-X", "PATCH", body={"body": text})
+        text = overview(repo, waiting, builds, {branch: pr["number"] for branch, pr in opened.items()}, index)
+        if body is not None and text.strip() == body.replace("\r\n", "\n").strip():
+            break
+        if number:
+            gh(f"repos/{repo}/issues/{number}", "-X", "PATCH", body={"body": text})
+        elif make:
+            number = gh(f"repos/{repo}/issues", body={"title": ISSUE, "body": text})["number"]
+        else:
+            break
+        body = text
+    if number:
+        print(f"\nhttps://github.com/{repo}/issues/{number} lists what waits.")
+
+
+# ------------------------------------------------------------ making one
+
+
+def push(release: Release) -> None:
+    """Pushes the branch of a release: main, and one commit with one file."""
+    plan.git("checkout", "--quiet", "--force", "--detach", "origin/main")
+    file = ROOT / release.folder / "versions" / release.version / "source.toml"
+    file.parent.mkdir(parents=True)
+    file.write_text(release.text, encoding="utf-8", newline="\n")
+    plan.git("add", "--", str(file))
+    plan.git("-c", f"user.name={BOT}", "-c", f"user.email={BOT_EMAIL}", "commit", "--quiet", "-m", message(release))
+    plan.git("push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCH}{release.name}-{release.version}")
+
+
+def done_with(waiting: list[Waiting], index: dict[str, library.Library], opened: set[str],
+              closed: list[dict[str, Any]]) -> list[tuple[Waiting, str]]:
+    """The branches to delete, each with the reason. One that a person has committed to stays, unless
+    its pull request was merged as it is."""
+    key = library.version_key
+    found = []
+    for one in waiting:
+        mine = [pr for pr in closed if pr["headRefName"] == one.branch and pr["headRefOid"] == one.head
+                and not pr["isCrossRepository"]]
+        newest = max((other.version for other in waiting if other.name == one.name), key=key)
+        if any(pr["mergedAt"] for pr in mine):
+            found.append((one, "merged"))
+        elif not one.ours:
+            continue
+        elif index[one.name].find(one.version):
+            found.append((one, "the index has it"))
+        elif key(one.version) < key(index[one.name].newest.version):
+            found.append((one, f"the index has {index[one.name].newest.version}"))
+        elif key(one.version) < key(newest):
+            found.append((one, f"{newest} waits"))
+        elif mine and one.branch not in opened:
+            found.append((one, f"#{mine[0]['number']} was closed without a merge"))
+    return found
+
+
+def open_all(args: argparse.Namespace) -> int:
+    repo = os.environ["GITHUB_REPOSITORY"]
+    failed = False
+
+    def attempt(what: str, action: Callable[[], Any]) -> bool:
+        nonlocal failed
+        try:
+            action()
+        except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+            failed = True
+            print(f"- {what}: **failed**: {getattr(error, 'stderr', None) or error}")
+            return False
+        print(f"- {what}")
+        return True
+
+    fetch_branches()
+    for given in json.loads(Path(args.releases).read_text(encoding="utf-8")):
+        release = Release(**given)
+        branch = f"{BRANCH}{release.name}-{release.version}"
+        if release.build_only or attempt(f"made `{branch}`", lambda: push(release)):
+            # A push with the token of a workflow starts nothing by itself; this it may start.
+            attempt(f"started the build of `{branch}`", lambda: gh(
+                f"repos/{repo}/actions/workflows/update.yml/dispatches", body={"ref": branch}))
+
+    index = index_of_main()
+    waiting = branches(index)
+    opened = {pr["headRefName"] for pr in pull_requests(repo, "open") if not pr["isCrossRepository"]}
+    for one, why in done_with(waiting, index, opened, pull_requests(repo, "closed", "mergedAt")):
+        # Only as it was looked at: somebody may have pushed to it meanwhile.
+        if attempt(f"deleted `{one.branch}`: {why}", lambda: plan.git(
+                "push", "--quiet", f"--force-with-lease=refs/heads/{one.branch}:{one.head}", "origin", f":refs/heads/{one.branch}")):
+            waiting.remove(one)
+
+    for one in [one for one in waiting if one.branch not in opened][:args.most]:
+        text = {"title": one.title, "body": description(one, index, build_of(repo, one.head)), "head": one.branch, "base": "main"}
+        try:
+            print(f"- opened https://github.com/{repo}/pull/{gh(f'repos/{repo}/pulls', body=text)['number']}")
+        except RuntimeError as error:
+            if "not permitted to create" not in str(error):
+                failed = True
+                print(f"- pull request of {one.title}: **failed**: {error}")
+                continue
+            print("\nThis repository does not let a workflow open pull requests: the issue has a link for each that does.")
+            break
+    write_down(repo, make=True)
+    return 1 if failed else 0
+
+
+# ------------------------------------------------------------ what the build found
+
+
+def findings(planned: dict[str, Any], results: dict[str, dict[str, Any]], check: str) -> dict[str, tuple[bool, str]]:
+    """One line for each system: whether the version works there, and those that use it."""
+    wrong = "" if check == "success" else "the check of the files fails"
+    rows = planned["entries"]
+    wrong = wrong or next((f"the source is wrong: {row['pin']}" for row in rows.values() if not row.get("pin_ok", True)), "")
+    found = {}
+    for system in plan.SYSTEMS:
+        cells = {name: plan.result_cell(results[system].get(name)) for name, row in rows.items() if system in row["systems"]}
+        own = [name for name in cells if "pin" in rows[name]]
+        bad = sorted((name for name, (_, good) in cells.items() if not good), key=lambda name: name not in own)
+        if wrong or not own:
+            found[system] = (False, wrong or "nothing was built")
+        elif bad:
+            text = re.sub(r"\*\*|`", "", cells[bad[0]][0]).replace("\\|", "|")
+            more = f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""
+            found[system] = (False, text + more if bad[0] in own else f"{bad[0]}, which uses it: {text}{more}")
+        else:
+            users = len(cells) - len(own)
+            found[system] = (True, cells[own[0]][0] + (f", and {users} that use it" if users else ""))
+    return found
+
+
 def result(args: argparse.Namespace) -> int:
-    repo, branch = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF_NAME"]
+    repo, head = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
     run = f"https://github.com/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    of = f"[Build]({run}) of {os.environ['GITHUB_SHA'][:10]}"
     if Path(args.plan).is_file():
-        table = io.StringIO()
-        with contextlib.redirect_stdout(table):
-            ok = plan.report(args) == 0
-        ok = ok and args.check == "success"
-        checked = "" if args.check == "success" else "\n\nThe check of the files fails too: the run says why."
-        # An error of a compiler may hold an @, which would call somebody.
-        rows = table.getvalue().strip().replace("@", "&#64;")
-        text = f"{of}: {'**works on every system.**' if ok else '**fails.** The recipe needs a change for this version.'}" \
-               f"\n\n{rows}{checked}"
+        planned = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+        found = findings(planned, plan.read_results(Path(args.results)), args.check)
     else:
-        text = f"{of}: **did not come to an end.** The run says why."
-    found = gh(f"repos/{repo}/pulls?state=open&head={repo.split('/')[0]}:{branch}")
-    if not found:
-        print(f"No pull request is open for {branch}.")
-        return 0
-    gh(f"repos/{repo}/pulls/{found[0]['number']}", "-X", "PATCH", body={"body": with_result(found[0]["body"] or "", text)})
-    print(text)
+        found = {system: (False, "the build did not come to an end") for system in plan.SYSTEMS}
+    for system, (ok, text) in found.items():
+        gh(f"repos/{repo}/statuses/{head}", body={
+            "context": plan.SYSTEMS[system]["label"], "state": "success" if ok else "failure", "target_url": run,
+            "description": text if len(text) <= STATUS_LENGTH else text[:STATUS_LENGTH - 3] + "..."})
+        print(f"{system}: {text}")
+    write_down(repo)
     return 0
 
 
@@ -567,6 +808,7 @@ def main() -> int:
     one.set_defaults(run=find)
     one = commands.add_parser("open")
     one.add_argument("releases")
+    one.add_argument("--most", type=int, default=5)
     one.set_defaults(run=open_all)
     one = commands.add_parser("result")
     one.add_argument("--plan", required=True)
