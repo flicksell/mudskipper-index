@@ -266,13 +266,19 @@ def result_cell(record: dict[str, Any] | None) -> tuple[str, bool]:
     return f"**`mud {record.get('failed_stage')}` fails**: {line}", False
 
 
-def report(args: argparse.Namespace) -> int:
-    planned = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+def read_results(folder: Path) -> dict[str, dict[str, Any]]:
+    """The record of each library on each system, from the results.json files of the jobs."""
     results: dict[str, dict[str, Any]] = {system: {} for system in SYSTEMS}
-    for path in Path(args.results).glob("results-*/results.json"):
+    for path in folder.glob("results-*/results.json"):
         system = path.parent.name.split("-")[1]
         for record in json.loads(path.read_text(encoding="utf-8"))["libraries"]:
             results[system][record["name"]] = record
+    return results
+
+
+def report(args: argparse.Namespace) -> int:
+    planned = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    results = read_results(Path(args.results))
 
     ok = True
     lines = ["| Library | Why | Source | " + " | ".join(s["label"] for s in SYSTEMS.values()) + " |",

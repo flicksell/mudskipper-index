@@ -1,0 +1,53 @@
+name: Update
+
+# The checks of a branch that releases.yml made, which starts this on it: GitHub starts none for what a
+# workflow pushes. They count for the branch's pull request too, since they are of its newest commit.
+# What the build found becomes a status of the commit for each system, and is written into the issue
+# "New versions waiting" and the pull request.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check
+    uses: ./.github/workflows/check.yml
+
+  build:
+    name: Build
+    uses: ./.github/workflows/build.yml
+
+  result:
+    name: Write the result
+    needs: [check, build]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: "{plan,results-*}"
+          path: artifacts
+
+      - name: Write it down
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK: ${{ needs.check.result }}
+        run: python3 tools/releases.py result --plan artifacts/plan/plan.json --results artifacts --check "${CHECK}"
