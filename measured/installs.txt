@@ -145,6 +145,7 @@ libdeflate 1.27 pc=libdeflate include=libdeflate.h
 libdivide 5.4.0 include=libdivide.h
 libepoxy 1.5.10 pc=epoxy include=epoxy
 libev 4.33 include=ev++.h,ev.h,event.h
+libevdev 1.14.0 pc=libevdev include=libevdev-1.0
 libevent 2.1.13 pc=libevent,libevent_core,libevent_extra,libevent_pthreads include=evdns.h,event.h,event2,evhttp.h,evrpc.h,evutil.h
 libexif 0.6.26 pc=libexif include=libexif
 libffi 3.8.3 pc=libffi include=ffi.h,ffitarget.h
@@ -152,7 +153,9 @@ libgcrypt 1.12.5 pc=libgcrypt include=gcrypt.h
 libgit2 2.0.0 pc=libgit2 include=git2,git2.h
 libgpg-error 1.62 pc=gpg-error include=gpg-error.h,gpgrt.h
 libjpeg-turbo 3.2.2 pc=libjpeg,libturbojpeg include=jconfig.h,jerror.h,jmorecfg.h,jpeglib.h,turbojpeg.h
+libmagic 5.48 pc=libmagic include=magic.h
 libmaxminddb 1.14.1 pc=libmaxminddb include=maxminddb.h,maxminddb_config.h
+libmicrohttpd 1.0.11 pc=libmicrohttpd include=microhttpd.h
 libogg 1.3.6 pc=ogg include=ogg
 libpng 1.6.59 pc=libpng,libpng16 include=libpng16,png.h,pngconf.h,pnglibconf.h
 libpq 19.0 pc=libpq include=libpq,libpq-events.h,libpq-fe.h,pg_config.h,pg_config_manual.h,pg_config_os.h,postgres_ext.h
@@ -169,6 +172,7 @@ libtcod 2.3.4 pc=libtcod include=libtcod,libtcod.h,libtcod.hpp
 libtermkey 0.22 pc=termkey include=termkey.h
 libtiff 4.7.2 pc=libtiff-4 include=tiff.h,tiffconf.h,tiffio.h,tiffio.hxx,tiffvers.h
 libtommath 1.3.0 include=tommath.h
+libunistring 1.5 include=unicase.h,uniconv.h,unictype.h,unigbrk.h,unilbrk.h,unimetadata.h,uniname.h,uninorm.h,unistdio.h,unistr.h,unistring,unitypes.h,uniwbrk.h,uniwidth.h
 liburing 2.15 pc=liburing,liburing-ffi include=liburing,liburing.h
 libusb 1.0.30 pc=libusb-1.0 include=libusb-1.0,libusb.h
 libuv 1.53.0 pc=libuv-static include=uv,uv.h
