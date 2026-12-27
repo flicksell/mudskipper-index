@@ -125,6 +125,7 @@ The issue [**New versions waiting**](https://github.com/flicksell/mudskipper-ind
 
 - **Ready to merge**: it builds everywhere. A maintainer opens its pull request with the link in its row, reads and merges it.
 - **Settings need a change**: it fails somewhere, and the row says how. This is the list to take work from.
+- **No result on every system**: nothing failed, but there was no machine for a system or its job was cut off. The next run starts what is missing again, three times at most.
 
 To take one, make a branch from the one in the list, change what the build says is wrong, and open a pull request of your own. A maintainer can push to the branch itself, which the next run builds again.
 

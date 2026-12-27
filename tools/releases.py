@@ -52,6 +52,9 @@ ISSUE = "New versions waiting"
 GUIDE = "https://github.com/flicksell/mudskipper-index/blob/main/CONTRIBUTING.md#new-releases"
 # GitHub's limit for the text of a status.
 STATUS_LENGTH = 140
+# How often a build is started of which a system gave no result: there was no machine, or a job was cut off.
+ATTEMPTS = 3
+STATES = {True: "success", False: "failure", None: "error"}
 # Repositories in one question to GitHub, which gives up on one that takes it ten seconds.
 BATCH = 10
 # Tags in its answer, the newest.
@@ -288,6 +291,7 @@ class Release:
     link: str
     compare: str = ""
     build_only: bool = False  # the branch is there and was never built
+    run: int = 0  # the run to start again where it gave no result
 
 
 def sources(one: library.Library) -> list[str]:
@@ -444,10 +448,6 @@ def said(waiting: Waiting, what: str) -> str:
     return f"{match[1]} {match[2]}" if match else ""
 
 
-def was_built(repo: str, head: str) -> bool:
-    return gh(f"repos/{repo}/actions/workflows/update.yml/runs?head_sha={head}&per_page=1")["total_count"] > 0
-
-
 def needed(release: Release, repo: str, there: list[Waiting], opened: list[dict[str, Any]],
            closed: list[dict[str, Any]]) -> bool:
     """Whether a branch is to be made or built. Raises Skip when a person has a hand in it."""
@@ -468,7 +468,10 @@ def needed(release: Release, repo: str, there: list[Waiting], opened: list[dict[
             continue
         if one.version == release.version:
             release.build_only = True
-            return not was_built(repo, one.head)
+            run = last_run(repo, one.head)
+            if run and run["status"] == "completed" and run["run_attempt"] < ATTEMPTS:
+                release.run = run["id"] if build_of(repo, one.head).state == "unfinished" else 0
+            return run is None or release.run > 0
         if not one.ours:
             raise Skip(f"{one.branch} has commits of a person: merge or delete it first")
     return True
@@ -543,24 +546,32 @@ def find(args: argparse.Namespace) -> int:
 
 @dataclass
 class Build:
-    """What is known of the build of a commit: a line for each system, and the run."""
+    """What is known of the build of a commit: a line for each system, with None for one that gave no
+    result, and the run."""
 
-    systems: dict[str, tuple[bool, str]]
+    systems: dict[str, tuple[bool | None, str]]
     run: str = ""
     over: bool = False
 
     @property
     def state(self) -> str:
-        if self.systems:
-            return "works" if all(ok for ok, _ in self.systems.values()) else "fails"
-        return "fails" if self.over else "builds"
+        said = {ok for ok, _ in self.systems.values()}
+        if False in said:
+            return "fails"
+        if None in said or self.over:
+            return "unfinished"
+        return "works" if said else "builds"
 
     def cells(self) -> list[str]:
         """For a table: text that comes from a compiler's output must neither end a cell nor call a person."""
-        rest = "did not come to an end" if self.over else "not built yet"
-        found = [self.systems.get(system, (False, rest)) for system in plan.SYSTEMS]
+        rest = "no result" if self.over or self.systems else "not built yet"
+        found = [self.systems.get(system, (None, rest)) for system in plan.SYSTEMS]
         texts = [html.escape(text, quote=False).replace("|", "\\|").replace("@", "&#64;") for _, text in found]
-        return [text if ok or not self.systems else f"**{text}**" for (ok, _), text in zip(found, texts)]
+        return [f"**{text}**" if ok is False else text for (ok, _), text in zip(found, texts)]
+
+
+def last_run(repo: str, head: str) -> dict[str, Any] | None:
+    return next(iter(gh(f"repos/{repo}/actions/workflows/update.yml/runs?head_sha={head}&per_page=1")["workflow_runs"]), None)
 
 
 def build_of(repo: str, head: str) -> Build:
@@ -568,10 +579,11 @@ def build_of(repo: str, head: str) -> Build:
     # The newest of each context.
     statuses = [one for one in gh(f"repos/{repo}/commits/{head}/status")["statuses"] if one["context"] in labels]
     if statuses:
-        return Build({labels[one["context"]]: (one["state"] == "success", one["description"] or "") for one in statuses},
+        said = {state: ok for ok, state in STATES.items()}
+        return Build({labels[one["context"]]: (said.get(one["state"]), one["description"] or "") for one in statuses},
                      statuses[0]["target_url"] or "")
-    runs = gh(f"repos/{repo}/actions/workflows/update.yml/runs?head_sha={head}&per_page=1")["workflow_runs"]
-    return Build({}, runs[0]["html_url"], runs[0]["status"] == "completed") if runs else Build({})
+    run = last_run(repo, head)
+    return Build({}, run["html_url"], run["status"] == "completed") if run else Build({})
 
 
 def table(build: Build) -> str:
@@ -596,6 +608,7 @@ def description(one: Waiting, index: dict[str, library.Library], build: Build) -
 
 def build_text(build: Build) -> str:
     says = {"works": "It builds on every system.", "fails": "**The build fails:** the settings need a change for this version.",
+            "unfinished": "Not every system gave a result: there was no machine for it, or its job was cut off.",
             "builds": "The build has not come to an end yet."}[build.state]
     return f"{says}\n\n{table(build)}" + (f"\n\n[The run]({build.run}) has the whole of it." if build.run else "")
 
@@ -611,7 +624,8 @@ def overview(repo: str, waiting: list[Waiting], builds: dict[str, Build], prs: d
     """The text of the issue."""
     parts = [f"Releases that the index does not have yet, each on a branch that adds its `source.toml`. "
              f"[How this works]({GUIDE}). A workflow writes this text over whenever something changes."]
-    for state, head in (("works", "Ready to merge"), ("fails", "Settings need a change"), ("builds", "Not built yet")):
+    for state, head in (("works", "Ready to merge"), ("fails", "Settings need a change"),
+                        ("unfinished", "No result on every system"), ("builds", "Not built yet")):
         rows = []
         for one in sorted(waiting, key=lambda one: one.name):
             build = builds[one.branch]
@@ -727,7 +741,10 @@ def open_all(args: argparse.Namespace) -> int:
     for given in json.loads(Path(args.releases).read_text(encoding="utf-8")):
         release = Release(**given)
         branch = f"{BRANCH}{release.name}-{release.version}"
-        if release.build_only or attempt(f"made `{branch}`", lambda: push(release)):
+        if release.run:  # what worked stays as it is
+            attempt(f"started the build of `{branch}` again where it gave no result", lambda: gh(
+                f"repos/{repo}/actions/runs/{release.run}/rerun-failed-jobs", "-X", "POST"))
+        elif release.build_only or attempt(f"made `{branch}`", lambda: push(release)):
             # A push with the token of a workflow starts nothing by itself; this it may start.
             attempt(f"started the build of `{branch}`", lambda: gh(
                 f"repos/{repo}/actions/workflows/update.yml/dispatches", body={"ref": branch}))
@@ -759,8 +776,9 @@ def open_all(args: argparse.Namespace) -> int:
 # ------------------------------------------------------------ what the build found
 
 
-def findings(planned: dict[str, Any], results: dict[str, dict[str, Any]], check: str) -> dict[str, tuple[bool, str]]:
-    """One line for each system: whether the version works there, and those that use it."""
+def findings(planned: dict[str, Any], results: dict[str, dict[str, Any]], check: str) -> dict[str, tuple[bool | None, str]]:
+    """One line for each system: whether the version works there, and those that use it. None when nothing
+    failed but something has no result."""
     wrong = "" if check == "success" else "the check of the files fails"
     rows = planned["entries"]
     wrong = wrong or next((f"the source is wrong: {row['pin']}" for row in rows.values() if not row.get("pin_ok", True)), "")
@@ -768,13 +786,15 @@ def findings(planned: dict[str, Any], results: dict[str, dict[str, Any]], check:
     for system in plan.SYSTEMS:
         cells = {name: plan.result_cell(results[system].get(name)) for name, row in rows.items() if system in row["systems"]}
         own = [name for name in cells if "pin" in rows[name]]
-        bad = sorted((name for name, (_, good) in cells.items() if not good), key=lambda name: name not in own)
+        none = {name for name in cells if name not in results[system]}
+        bad = sorted((name for name, (_, good) in cells.items() if not good), key=lambda name: (name in none, name not in own))
         if wrong or not own:
             found[system] = (False, wrong or "nothing was built")
         elif bad:
             text = re.sub(r"\*\*|`", "", cells[bad[0]][0]).replace("\\|", "|")
             more = f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""
-            found[system] = (False, text + more if bad[0] in own else f"{bad[0]}, which uses it: {text}{more}")
+            found[system] = (None if bad[0] in none else False,
+                             text + more if bad[0] in own else f"{bad[0]}, which uses it: {text}{more}")
         else:
             users = len(cells) - len(own)
             found[system] = (True, cells[own[0]][0] + (f", and {users} that use it" if users else ""))
@@ -788,10 +808,10 @@ def result(args: argparse.Namespace) -> int:
         planned = json.loads(Path(args.plan).read_text(encoding="utf-8"))
         found = findings(planned, plan.read_results(Path(args.results)), args.check)
     else:
-        found = {system: (False, "the build did not come to an end") for system in plan.SYSTEMS}
+        found = {system: (None, "no result") for system in plan.SYSTEMS}
     for system, (ok, text) in found.items():
         gh(f"repos/{repo}/statuses/{head}", body={
-            "context": plan.SYSTEMS[system]["label"], "state": "success" if ok else "failure", "target_url": run,
+            "context": plan.SYSTEMS[system]["label"], "state": STATES[ok], "target_url": run,
             "description": text if len(text) <= STATUS_LENGTH else text[:STATUS_LENGTH - 3] + "..."})
         print(f"{system}: {text}")
     write_down(repo)
