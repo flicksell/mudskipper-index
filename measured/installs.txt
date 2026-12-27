@@ -229,7 +229,7 @@ oatpp 1.3.1 include=oatpp-1.3.0
 onetbb 2023.2.0 pc=tbb include=oneapi,tbb
 openal-soft 1.25.2 pc=openal include=AL
 openblas 0.3.34 pc=openblas include=openblas
-opencv 5.1.0 include=opencv5
+opencv 5.1.0 include=opencv2,opencv5
 openexr 3.5.5 pc=OpenEXR include=OpenEXR
 openjpeg 2.5.4 pc=libopenjp2 include=openjpeg-2.5
 openssl 4.1.1 pc=libcrypto,libssl,openssl include=openssl
