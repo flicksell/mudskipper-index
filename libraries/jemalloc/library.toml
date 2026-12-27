@@ -1,5 +1,5 @@
-# On macOS its functions are called je_malloc, je_mallctl and so on, and malloc stays the system's. A
-# program that writes the je_ names compiles on Linux too, where jemalloc.h leads them to the plain ones.
+# On macOS its functions are called je_malloc, je_mallctl and so on, and malloc stays the system's. With
+# JEMALLOC_MANGLE defined before it is included, jemalloc.h takes the plain names on every system.
 name = "jemalloc"
 description = "Memory allocator that takes the place of malloc"
 licence = "BSD-2-Clause"
