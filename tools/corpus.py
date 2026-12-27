@@ -478,6 +478,13 @@ def run_step(
     return (proc.returncode, stdout, stderr, elapsed, False)
 
 
+BUILD_FAILED = re.compile(r"^\s*error: building `[^`]+` failed$")
+# `main.cpp:2:10: fatal error: ...` and `main.cpp(2): error C1083: ...`, from the name of the file on, and
+# what a linker says.
+COMPILER_ERROR = re.compile(r"[^\\/\s]+(?::\d+(?::\d+)?|\(\d+(?:,\d+)?\))\s*: (?:fatal )?error\b.*"
+                            r"|undefined reference to .*|error LNK\d+: .*|Undefined symbols for .*")
+
+
 def extract_error_lines(stderr: str, stdout: str, max_lines: int = 10) -> tuple[str, list[str]]:
     text = strip_ansi(stderr).strip() or strip_ansi(stdout).strip()
     if not text:
@@ -494,6 +501,11 @@ def extract_error_lines(stderr: str, stdout: str, max_lines: int = 10) -> tuple[
             break
 
     selected = raw_lines[start_idx : start_idx + max_lines]
+    if BUILD_FAILED.search(selected[0]):
+        # mud's last word, which does not say why: the compiler did, on either stream.
+        for line in f"{strip_ansi(stderr)}\n{strip_ansi(stdout)}".splitlines():
+            if why := COMPILER_ERROR.search(line):
+                return (why[0].strip(), [why[0].strip(), *selected][:max_lines])
     return (selected[0], selected)
 
 

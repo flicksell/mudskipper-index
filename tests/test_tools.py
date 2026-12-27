@@ -187,6 +187,26 @@ class Runner(Tree):
         self.assertFalse(corpus.lists_newest(self.root, version, "a"))
 
 
+class Errors(unittest.TestCase):
+    def test_the_line_that_says_why_a_build_failed(self):
+        last = "error: building `corpus-nng` failed\n"
+        for said, expected in (
+            ("/t/nng/src/main.cpp:2:10: fatal error: nng/pair.h: No such file or directory\n",
+             "main.cpp:2:10: fatal error: nng/pair.h: No such file or directory"),
+            ("C:\\mc\\nng\\src\\main.cpp(2): fatal error C1083: Cannot open include file: 'nng/pair.h'\n",
+             "main.cpp(2): fatal error C1083: Cannot open include file: 'nng/pair.h'"),
+            ("/usr/bin/ld: main.cpp:(.text+0x1): undefined reference to `nng_close'\n", "undefined reference to `nng_close'"),
+            ("main.cpp.obj : error LNK2019: unresolved external symbol nng_close\n",
+             "error LNK2019: unresolved external symbol nng_close"),
+            ("[1/2] Building\n", last.strip()),
+        ):
+            with self.subTest(said):
+                self.assertEqual(corpus.extract_error_lines(said + last, "")[0], expected)
+                self.assertEqual(corpus.extract_error_lines(last, said)[0], expected)
+        # An error of mud that says why stands as it is.
+        self.assertEqual(corpus.extract_error_lines("error: no target\n", "main.c:1:1: error: x\n")[0], "error: no target")
+
+
 class New(Tree):
     def make(self, *args):
         with mock.patch.object(new, "ROOT", self.root), mock.patch.object(new, "commit_of", lambda url, tag: ONES), \
