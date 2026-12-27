@@ -4,5 +4,5 @@
 int main() {
     unsigned arenas = 0;
     size_t size = sizeof(arenas);
-    return mallctl("arenas.narenas", &arenas, &size, nullptr, 0) == 0 && arenas > 0 ? 0 : 1;
+    return je_mallctl("arenas.narenas", &arenas, &size, nullptr, 0) == 0 && arenas > 0 ? 0 : 1;
 }

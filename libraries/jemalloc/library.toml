@@ -1,4 +1,5 @@
-# Checked on Linux, where userver links it. On macOS its build does not find the SDK's math.h yet.
+# On macOS its functions are called je_malloc, je_mallctl and so on, and malloc stays the system's. A
+# program that writes the je_ names compiles on Linux too, where jemalloc.h leads them to the plain ones.
 name = "jemalloc"
 description = "Memory allocator that takes the place of malloc"
 licence = "BSD-2-Clause"
