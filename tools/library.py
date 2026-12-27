@@ -79,7 +79,8 @@ def version_key(text: str) -> tuple:
 def merge(common: dict[str, Any], own: dict[str, Any], path: tuple[str, ...] = ()) -> dict[str, Any]:
     """`own` laid over `common`: tables key by key, anything else in place of what is there."""
     merged = dict(common)
-    if not path or (len(path) == 2 and path[0] == "vendor"):  # a source is one thing
+    request = path[1:] if path and path[0] in SYSTEMS else path  # a system's table has a `vendor` too
+    if not path or (len(request) == 2 and request[0] == "vendor"):  # a source is one thing
         for given, others in (("url", ("git", "tag", "rev")), ("git", ("url", "sha256"))):
             if given in own:
                 for key in others:
