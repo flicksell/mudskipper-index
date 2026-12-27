@@ -55,6 +55,10 @@ class Library(Tree):
                 "windows": {"options": {"C": {"unset": True}, "B": {"unset": True}}},
                 "vendor": {"x": {"url": "w", "sha256": "h"}}})
         self.assertEqual(library.merge({"git": "u"}, {"url": "w", "sha256": "h"}), {"url": "w", "sha256": "h"})
+        self.assertEqual(
+            library.merge({"windows": {"vendor": {"x": {"git": "v", "rev": "r"}, "y": {"url": "w", "sha256": "h"}}}},
+                          {"windows": {"vendor": {"x": {"url": "w", "sha256": "h"}, "y": {"git": "v", "rev": "r"}}}}),
+            {"windows": {"vendor": {"x": {"url": "w", "sha256": "h"}, "y": {"git": "v", "rev": "r"}}}})
         for own in ({"find": {"unset": True}}, {"options": {"Z": {"unset": True}}}, {"new": {"a": {"unset": True}}}):
             with self.assertRaisesRegex(ValueError, "nothing to unset"):
                 library.merge(common, own)
@@ -144,6 +148,69 @@ class Check(Tree):
         self.remove("libraries/a/versions")
         self.refuses("has no version")
 
+    def test_a_version_without_its_file(self):
+        self.write("libraries/a/versions/2.0/notes.md", "Of 2.0.\n")
+        self.refuses("libraries/a/versions/2.0: holds no source.toml")
+        self.remove("libraries/a/versions/2.0")
+        self.write("libraries/a/versions/2.0", "")
+        self.refuses("libraries/a/versions/2.0: not the folder of a version")
+
+    def test_a_name_in_other_letters(self):
+        for path, right in (("library.toml", "Library.toml"), ("versions/1.2.3/source.toml", "Source.toml"),
+                            ("versions", "Versions"), ("example", "Example"), ("example/main.cpp", "Main.cpp"),
+                            ("notes.md", "Notes.md"), ("versions/1.2.3/notes.md", "NOTES.md"),
+                            ("versions/1.2.3/patches", "Patches"), ("example/example.toml", "example.TOML")):
+            with self.subTest(right):
+                self.remove("libraries/a")
+                shutil.copytree(self.root / "libraries/c", self.root / "libraries/a")
+                self.write("libraries/a/library.toml", COMMON.format("a"))
+                given = self.root / "libraries/a" / path
+                if not given.exists():
+                    self.write(f"libraries/a/{path}", "")
+                given.rename(given.with_name(right))
+                found = check.problems(self.root)
+                self.assertTrue(any(f"{right}: must be named {given.name}" in problem for problem in found), msg=found)
+
+    def test_a_symbolic_link(self):
+        for path in ("libraries/d", "libraries/a/notes.md", "libraries/a/versions/2.0",
+                     "libraries/a/versions/1.2.3/files/x/y", "libraries/a/example/data", "measured/installs.txt"):
+            with self.subTest(path):
+                link = self.root / path
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(self.root / "libraries/b")
+                self.refuses(f"{path}: a symbolic link")
+                link.unlink()
+        (self.root / "libraries/a/example/data").symlink_to("nothing")
+        self.refuses("libraries/a/example/data: a symbolic link")
+
+    def test_a_source_on_the_machine(self):
+        for url in ("https://example.org/a", "ssh://git@example.org/a", "git@example.org:a/b", "HTTP://example.org/a"):
+            self.assertTrue(check.names_host(url), url)
+        for url in ("file:///srv/a", "FILE:///srv/a", "/srv/a", "../a", "C:/a", "C:\\a", "a", "://a", "ext::sh -c x",
+                    "file::https://example.org/a", "./a@b:c"):
+            self.assertFalse(check.names_host(url), url)
+        source = SOURCE.format("1.2.3", ZEROS)
+        for text, expect in (
+            (source + 'git = "file:///srv/a"\n', "`git` must name a host: `file:///srv/a`"),
+            (source + '[vendor]\nx = { git = "/srv/x", rev = "r" }\n', "`vendor.x.git` must name a host"),
+            (source + '[windows.vendor]\nx = { url = "../x.zip", sha256 = "h" }\n', "`windows.vendor.x.url` must name a host"),
+        ):
+            with self.subTest(expect):
+                self.write("libraries/a/versions/1.2.3/source.toml", text)
+                self.refuses(expect)
+
+    def test_how_much_mud_reads(self):
+        read = check.size_read(self.root)
+        self.write("libraries/a/notes.md", "x" * 100)
+        self.write("libraries/a/example/data", "x" * 100)
+        self.assertEqual(check.size_read(self.root), read)
+        with mock.patch.object(check, "LARGEST", read):
+            self.assertEqual(check.problems(self.root), [])
+            self.write("measured/installs.txt", "x")
+            self.refuses(f"is {read + 1} bytes, more than {read}")
+        self.write("libraries/a/versions/1.2.3/files/x/y", "x" * 10)
+        self.assertEqual(check.size_read(self.root), read + 11)
+
     def test_a_patch_says_why(self):
         change = "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n"
         for text, expect in (
@@ -151,6 +218,9 @@ class Check(Tree):
             ("Fixes the build.\n\n" + change, "Upstream"),
             ("Upstream: https://example.org/1\n\n" + change, "says why"),
             ("Fixes the build.\nUpstream: https://example.org/1\n", "holds no change"),
+            ("x\nUpstream: y\n\ndiff --git a/x b/x\nnew file mode 120000\n" + change, "`new file mode 120000`"),
+            ("x\nUpstream: y\n\ndiff --git a/x b/x\nold mode 100644\nnew mode 0120000\n" + change, "`new mode 0120000`"),
+            ("x\nUpstream: y\n\ndiff --git a/x b/x\nindex 1..2 120000\n" + change, "`index 1..2 120000`"),
         ):
             with self.subTest(expect):
                 self.write("libraries/a/versions/1.2.3/patches/a.patch", text)
