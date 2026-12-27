@@ -180,7 +180,7 @@ def missing(folder: Path) -> list[str]:
         return wrong
     found = []
     for path in sorted((folder / "versions").iterdir()) if (folder / "versions").is_dir() else []:
-        if path.name.startswith("."):
+        if path.name.startswith(".") and not path.is_dir():
             continue
         where = f"versions/{path.name}"
         if not path.is_dir():
@@ -257,7 +257,7 @@ def problems(root: Path) -> list[str]:
     if (size := size_read(root)) > LARGEST:
         found.append(f"libraries: what mud reads of the index is {size} bytes, more than {LARGEST}")
     for folder in sorted((root / "libraries").iterdir()):
-        if folder.name.startswith("."):
+        if folder.name.startswith(".") and not folder.is_dir():
             continue
         where = f"libraries/{folder.name}"
         if not folder.is_dir():

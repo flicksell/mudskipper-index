@@ -155,6 +155,15 @@ class Check(Tree):
         self.write("libraries/a/versions/2.0", "")
         self.refuses("libraries/a/versions/2.0: not the folder of a version")
 
+    def test_a_folder_with_a_dot_is_read_too(self):
+        self.write("libraries/.DS_Store", "")
+        self.assertEqual(check.problems(self.root), [])
+        self.write("libraries/a/versions/.2.0/source.toml", SOURCE.format("2.0", ONES))
+        self.refuses("the folder is named '.2.0'")
+        self.remove("libraries/a/versions/.2.0")
+        self.write("libraries/.d/library.toml", COMMON.format("d"))
+        self.refuses("libraries/.d/library.toml: has no version")
+
     def test_a_name_in_other_letters(self):
         for path, right in (("library.toml", "Library.toml"), ("versions/1.2.3/source.toml", "Source.toml"),
                             ("versions", "Versions"), ("example", "Example"), ("example/main.cpp", "Main.cpp"),
