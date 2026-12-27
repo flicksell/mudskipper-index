@@ -7,12 +7,14 @@ name: Build
 on:
   pull_request:
     paths: ["libraries/**", "tools/**", ".github/**", "MUD_REF"]
+  # From update.yml, on a branch that releases.yml made.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.event.pull_request.number }}
+  group: build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +36,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          matrix="$(python3 tools/plan.py change --base "${BASE}" --out plan.json)"
+          matrix="$(python3 tools/plan.py change --base "${BASE:-$(git merge-base origin/main HEAD)}" --out plan.json)"
           echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
           cat plan.json
 
