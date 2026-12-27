@@ -253,6 +253,7 @@ prometheus-cpp 1.3.0 pc=prometheus-cpp-core,prometheus-cpp-pull,prometheus-cpp-p
 protobuf 37.0 pc=protobuf,protobuf-lite,upb,utf8_range include=google,upb,utf8_range.h,utf8_validity.h
 proxy-libintl 0.5 pc=proxy-libintl include=libintl.h
 pugixml 1.16 pc=pugixml include=pugiconfig.hpp,pugixml.hpp
+pybind11 3.1.0 pc=pybind11 include=pybind11
 qoi 2026.9.27 include=qoi.h
 qt 6.12.1 include=QtConcurrent,QtCore,QtDBus,QtDeviceDiscoverySupport,QtEglFSDeviceIntegration,QtFbSupport,QtFreetype,QtGui,QtHarfbuzz,QtInputSupport,QtJpeg,QtNetwork,QtOpenGL,QtOpenGLWidgets,QtPng,QtPrintSupport,QtSql,QtTest,QtWaylandClient,QtWaylandGlobal,QtWidgets,QtWlShellIntegration,QtXml,QtZlib
 qt5compat 6.12.1 include=QtCore5Compat

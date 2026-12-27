@@ -38,7 +38,8 @@
     "51947361398": {"date": "2026-12-26T12:25:02Z", "repository": "flicksell/mudskipper-index", "commit": "2f8366f41bae6df29cf260cb3f2fdeb6c2146e74", "mud": "29ce1c2e7e803de8bb846d4d2d96ddb7f0a8c566", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
     "51959108022": {"date": "2026-12-26T14:10:01Z", "repository": "flicksell/mudskipper-index", "commit": "1d2a475a597d0e73c9714348feec9abe9174209e", "mud": "5cc74a22b75a6de21dd87bb8ca3730f62f858e34", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "macos": {"compiler": "AppleClang 17.0.0", "image": "macos15 20261215.0602.1"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
     "51970614053": {"date": "2026-12-26T16:09:20Z", "repository": "flicksell/mudskipper-index", "commit": "cd97850c672262b44bbf478b3cdf43fce3158b57", "mud": "5cc74a22b75a6de21dd87bb8ca3730f62f858e34", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
-    "52149287812": {"date": "2026-12-27T18:46:39Z", "repository": "flicksell/mudskipper-index", "commit": "1017f5d60bb0fc2266b33fd025f95011b0145dbb", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}}
+    "52149287812": {"date": "2026-12-27T18:46:39Z", "repository": "flicksell/mudskipper-index", "commit": "1017f5d60bb0fc2266b33fd025f95011b0145dbb", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
+    "52150498163": {"date": "2026-12-27T18:48:01Z", "repository": "flicksell/mudskipper-index", "commit": "ab72a3696e16a61294a6faf65e9ca4e129399072", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}}
   },
   "libraries": {
     "abseil": {
@@ -1819,9 +1820,9 @@
     },
     "pybind11": {
       "3.1.0": {
-        "linux": {"result": "fail", "run": "51650424187", "of": "0632411f08c0", "reason": "`pybind11` installs no usable CMake package: pybind11 looks up Python's development files, which mud does not provide: it builds no Python and takes none from the machine (Could NOT find Python (missing: Python_INCLUDE_DIRS Development.Module) (found suitable version \"3.12.3\", minimum required is \"3.9\"))", "seconds": 1.6, "built": [], "disk_gib": [0.0, 0.0]},
+        "linux": {"result": "pass", "run": "52150498163", "of": "37c3fa76258c", "seconds": 5.9, "targets": ["pybind11::pybind11"], "disk_gib": [0.2, 0.2]},
         "macos": {"result": "fail", "run": "51831957687", "of": "0632411f08c0", "reason": "`pybind11` picked up python3.9 from the machine (pybind11_INCLUDE_DIRS)", "seconds": 4.4, "built": [], "disk_gib": [0.0, 0.0]},
-        "windows": {"result": "fail", "run": "51650424187", "of": "0632411f08c0", "reason": "`pybind11` installs no usable CMake package: pybind11 looks up Python's development files, which mud does not provide: it builds no Python and takes none from the machine", "seconds": 4.9, "built": [], "disk_gib": [0.0, 0.0]}
+        "windows": {"result": "pass", "run": "52150498163", "of": "37c3fa76258c", "seconds": 28.5, "targets": ["pybind11::pybind11"], "disk_gib": [0.2, 0.2]}
       }
     },
     "qoi": {
