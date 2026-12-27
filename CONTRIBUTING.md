@@ -241,4 +241,4 @@ A pull request from a fork runs with a token that can only read, and has no secr
 gh workflow run corpus.yml -f libraries=zlib,fmt@11.2.0
 ```
 
-**A newer `mud`.** Write its commit into `MUD_REF` in a pull request, which builds two libraries with it. A library may use a new key only once the `mud` that people have can read it: one that cannot load the index keeps the copy it has.
+**A newer `mud`.** Write its commit, or the tag of its release, into `MUD_REF` in a pull request, which builds two libraries with it. A library may use a new key only once the `mud` that people have can read it: one that cannot load the index keeps the copy it has.
