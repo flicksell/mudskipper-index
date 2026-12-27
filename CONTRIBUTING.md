@@ -272,7 +272,7 @@ A pull request from a fork runs with a token that can only read, and has no secr
 gh workflow run releases.yml -f libraries=fmt,zlib -f most=2
 ```
 
-It needs the setting **Allow GitHub Actions to create and approve pull requests** (Settings, Actions, General).
+It needs the setting **Allow GitHub Actions to create and approve pull requests** (Settings, Actions, General), first of the organisation and then of this repository.
 
 **Results.** Start the **Corpus** workflow on `main` with names, or `all`. It writes what it finds into `measured/` and the table of the README:
 
