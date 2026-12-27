@@ -19,9 +19,9 @@
     "51947361398": {"date": "2026-12-26T12:25:02Z", "repository": "flicksell/mudskipper-index", "commit": "2f8366f41bae6df29cf260cb3f2fdeb6c2146e74", "mud": "29ce1c2e7e803de8bb846d4d2d96ddb7f0a8c566", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
     "52150500888": {"date": "2026-12-27T18:53:24Z", "repository": "flicksell/mudskipper-index", "commit": "ab72a3696e16a61294a6faf65e9ca4e129399072", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}},
     "52150518388": {"date": "2026-12-27T19:23:20Z", "repository": "flicksell/mudskipper-index", "commit": "ab72a3696e16a61294a6faf65e9ca4e129399072", "mud": "v0.1.0", "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
-    "52162806390": {"date": "2026-12-27T20:39:39Z", "repository": "flicksell/mudskipper-index", "commit": "69c4c0280f2eda4f65524f4293027c02d4b745fc", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
     "52156089839": {"date": "2026-12-27T20:50:15Z", "repository": "flicksell/mudskipper-index", "commit": "d2bb6f44cba404679aa4ae434d39aaa79be8de3d", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}},
-    "52159301696": {"date": "2026-12-27T21:23:12Z", "repository": "flicksell/mudskipper-index", "commit": "faf60ecee598644d88e3a4c017aedfeb1ee6d403", "mud": "v0.1.0", "macos": {"compiler": "AppleClang 17.0.0", "image": "macos15 20261215.0602.1"}}
+    "52159301696": {"date": "2026-12-27T21:23:12Z", "repository": "flicksell/mudskipper-index", "commit": "faf60ecee598644d88e3a4c017aedfeb1ee6d403", "mud": "v0.1.0", "macos": {"compiler": "AppleClang 17.0.0", "image": "macos15 20261215.0602.1"}},
+    "52170987902": {"date": "2026-12-27T21:55:20Z", "repository": "flicksell/mudskipper-index", "commit": "363b64ae0dfb64d3691879e80e0580255304d803", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "macos": {"compiler": "AppleClang 17.0.0", "image": "macos15 20261215.0602.1"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}}
   },
   "libraries": {
     "abseil": {
@@ -602,9 +602,9 @@
         "windows": {"result": "pass", "run": "52150518388", "of": "73962a0c75c2", "seconds": 7.1, "targets": ["fmt::fmt"], "disk_gib": [0.0, -0.0]}
       },
       "12.2.1": {
-        "linux": {"result": "pass", "run": "52162806390", "of": "c2de04849f8a", "seconds": 5.8, "targets": ["fmt::fmt"], "disk_gib": [0.3, 0.2]},
-        "macos": {"result": "pass", "run": "52159301696", "of": "c2de04849f8a", "seconds": 1.4, "targets": ["fmt::fmt"], "built": [], "disk_gib": [0.0, 0.0]},
-        "windows": {"result": "pass", "run": "52162806390", "of": "c2de04849f8a", "seconds": 38.9, "targets": ["fmt::fmt"], "disk_gib": [0.2, 0.2]}
+        "linux": {"result": "pass", "run": "52170987902", "of": "c2de04849f8a", "seconds": 8.1, "targets": ["fmt::fmt"], "disk_gib": [0.2, 0.2]},
+        "macos": {"result": "pass", "run": "52170987902", "of": "c2de04849f8a", "seconds": 18.6, "targets": ["fmt::fmt"], "disk_gib": [0.3, 0.3]},
+        "windows": {"result": "pass", "run": "52170987902", "of": "c2de04849f8a", "seconds": 48.1, "targets": ["fmt::fmt"], "disk_gib": [0.2, 0.2]}
       }
     },
     "folly": {
@@ -2300,9 +2300,9 @@
     },
     "stb": {
       "2026.12.11": {
-        "linux": {"result": "pass", "run": "52162806390", "of": "9094756c3e6d", "seconds": 1.4, "targets": ["stb::stb"], "disk_gib": [0.0, 0.0]},
-        "macos": {"result": "pass", "run": "52159301696", "of": "9094756c3e6d", "seconds": 1.1, "targets": ["stb::stb"], "built": [], "disk_gib": [0.0, 0.0]},
-        "windows": {"result": "pass", "run": "52162806390", "of": "9094756c3e6d", "seconds": 4.8, "targets": ["stb::stb"], "disk_gib": [0.0, 0.0]}
+        "linux": {"result": "pass", "run": "52170987902", "of": "9094756c3e6d", "seconds": 2.1, "targets": ["stb::stb"], "disk_gib": [0.0, 0.0]},
+        "macos": {"result": "pass", "run": "52170987902", "of": "9094756c3e6d", "seconds": 3.2, "targets": ["stb::stb"], "disk_gib": [0.0, 0.0]},
+        "windows": {"result": "pass", "run": "52170987902", "of": "9094756c3e6d", "seconds": 5.8, "targets": ["stb::stb"], "disk_gib": [0.0, 0.0]}
       }
     },
     "stduuid": {
