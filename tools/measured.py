@@ -7,7 +7,8 @@
 
 results.json holds, for each library, version and system, the newest measurement. A run counts only
 when the commit it ran on is part of this checkout's history. A download that failed says nothing
-about the library, so it is not a measurement. Versions the index no longer has are dropped.
+about the library, so it is not a measurement. Versions the index no longer has are dropped, and those
+that are withdrawn: they are not built any more.
 
 A run has its `date`, its `repository` and `commit`, the commit of `mud` it used, and for each
 system it measured the `compiler` and the `image` of the machine (several, when its jobs got
@@ -308,8 +309,9 @@ def main(argv: list[str] | None = None) -> int:
 
     index = library.load_index(REPO_ROOT)
     here = {(one.name, version.version) for one in index.values() for version in one.versions}
+    built = {(one.name, version.version) for one in index.values() for version in one.versions if not version.withdrawn}
     status["libraries"] = {name: kept for name, versions in libraries.items()
-                           if (kept := {v: systems for v, systems in versions.items() if (name, v) in here})}
+                           if (kept := {v: systems for v, systems in versions.items() if (name, v) in built})}
     used = {m["run"] for vs in status["libraries"].values() for systems in vs.values() for m in systems.values()}
     status["runs"] = {rid: run for rid, run in status["runs"].items() if rid in used}
     write_status(status, RESULTS)

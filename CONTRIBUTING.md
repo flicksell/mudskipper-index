@@ -245,7 +245,7 @@ An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` an
 
 | Check | When | What |
 |---|---|---|
-| **Check** | Every push and pull request | The files parse and fit together, folders are named after what is in them, every version is pinned, every library has a description, a licence, categories and an example, and is short or says why not. Every patch says why it is there. Links in notes lead somewhere |
+| **Check** | Every push and pull request | The files parse and fit together, folders are named after what is in them, every version is pinned, every library has a description, a licence, categories and an example, and is short or says why not. Every patch says why it is there. Links in notes lead somewhere. Nothing is a symbolic link, no source is on somebody's machine, and no name differs from the expected one in capital letters alone, which only some systems would find |
 | **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
 | **Update** | A branch with a new release | Both of the above, started by the workflow that made it |
 | **Main** | After the merge | The same builds again. What they found goes into `measured/` |

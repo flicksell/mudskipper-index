@@ -7,8 +7,9 @@ For each folder of libraries/: that library.toml and each source.toml parse and 
 the folder is named after the library's name and each version's after its version, that the
 description, the licence and the categories are there, that the source is pinned, that library.toml
 with its newest version says at most MAX_LINES lines or why it needs more, that there is an example,
-that a patch says why it is there, and that the links of its notes lead somewhere. Prints every
-problem; exits 1 when there is one.
+that a patch says why it is there, and that the links of its notes lead somewhere. Also what `mud`
+refuses in an index that it fetches: a symbolic link, a source that is on the machine, a patch that
+makes a link, and files of more than LARGEST bytes. Prints every problem; exits 1 when there is one.
 
 `mud` itself checks every other rule when the build of a pull request loads the index.
 """
@@ -41,7 +42,14 @@ OF_LIBRARY = {"library.toml", "notes.md", "example", "versions"}
 OF_VERSION = {"source.toml", "notes.md", "example", "patches", "files"}
 # How a problem begins that names the file it is in.
 PATHS = ("library.toml", "notes.md", "example", "versions")
+# What of an example's folder has a meaning by its name; it may hold other files.
+OF_EXAMPLE = {"example.toml", "main.cpp", "main.c", "CMakeLists.txt", "mud.toml"}
 EXAMPLE_KEYS = {"deps": list, "timeout": int, "target": str}
+
+# As in mud (docs/contracts/index.md, "What an index may make mud do"): the most that the files it
+# reads of an index may hold together, and the line of a patch that makes a symbolic link.
+LARGEST = 64 * 1024 * 1024
+LINK_IN_PATCH = re.compile(r"^(?:new (?:file )?mode |index [^ \n]* )[ \t0]*12[^\n]{4}[ \t\r]*$", re.M)
 
 
 def said(text: str) -> int:
@@ -65,6 +73,28 @@ def about_problems(about: dict[str, Any]) -> list[str]:
                     if one not in CATEGORIES]
 
 
+def names_host(url: str) -> bool:
+    """Whether `url` names a host, as mud decides it: `<scheme>://` other than `file://`, or
+    `user@host:path`."""
+    if "::" in url:
+        return False
+    scheme, found, _ = url.partition("://")
+    if found:
+        return bool(scheme) and scheme.lower() != "file"
+    return bool(re.match(r"[^@:/]*@[^:/]*:", url))
+
+
+def local_sources(entry: dict[str, Any]) -> list[str]:
+    """The sources of an entry, those of `vendor` on each system included, that name no host."""
+    pins = {"": entry}
+    for where, table in (("", entry), *((f"{system}.", entry.get(system)) for system in library.SYSTEMS)):
+        vendor = table.get("vendor") if isinstance(table, dict) else None
+        if isinstance(vendor, dict):
+            pins |= {f"{where}vendor.{request}.": pin for request, pin in vendor.items() if isinstance(pin, dict)}
+    return [f"`{where}{key}` must name a host: `{pin[key]}`" for where, pin in pins.items() for key in ("git", "url")
+            if key in pin and not names_host(str(pin[key]))]
+
+
 def source_problems(entry: dict[str, Any]) -> list[str]:
     if ("git" in entry) == ("url" in entry):
         return ["needs either `git` with `rev`, or `url` with `sha256`"]
@@ -72,7 +102,7 @@ def source_problems(entry: dict[str, Any]) -> list[str]:
         return ["`rev` is not a full commit of 40 hexadecimal characters"]
     if "url" in entry and not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256", ""))):
         return ["`sha256` is not 64 hexadecimal characters"]
-    return []
+    return local_sources(entry)
 
 
 def length_problems(common: str, own: str) -> list[str]:
@@ -100,7 +130,9 @@ def link_problems(note: Path, root: Path) -> list[str]:
 
 
 def example_problems(example: Path) -> list[str]:
-    found = [] if library.program(example) else ["holds no main.cpp, main.c or CMakeLists.txt"]
+    found = miscased(example, OF_EXAMPLE)
+    if not found and not library.program(example):
+        found.append("holds no main.cpp, main.c or CMakeLists.txt")
     for key, value in library.example_settings(example).items():
         if not isinstance(value, EXAMPLE_KEYS.get(key, ())):
             found.append(f"example.toml: `{key}` is no key of an example, or of another type")
@@ -114,6 +146,8 @@ def patch_problems(patch: Path) -> list[str]:
         text = patch.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
         return ["is not text"]
+    if link := LINK_IN_PATCH.search(text):
+        return [f"makes a symbolic link: `{link[0].strip()}`"]
     head = re.split(r"^(?:diff --git |--- )", text, maxsplit=1, flags=re.M)
     if len(head) < 2:
         return ["holds no change"]
@@ -122,15 +156,63 @@ def patch_problems(patch: Path) -> list[str]:
     return []
 
 
+def miscased(folder: Path, known: set[str]) -> list[str]:
+    """What is named as something this folder holds but for the case of its letters, which is found
+    on Windows and macOS and not on Linux."""
+    names = {name.lower(): name for name in known}
+    return [f"{path.name}: must be named {names[path.name.lower()]}" for path in sorted(folder.iterdir())
+            if path.name not in known and path.name.lower() in names]
+
+
 def folder_problems(folder: Path, known: set[str]) -> list[str]:
-    return [f"{path.name}: not something this folder holds" for path in sorted(folder.iterdir())
-            if path.name not in known and not path.name.startswith(".")]
+    lower = {name.lower() for name in known}
+    return miscased(folder, known) + [
+        f"{path.name}: not something this folder holds" for path in sorted(folder.iterdir())
+        if path.name.lower() not in lower and not path.name.startswith(".")]
+
+
+def missing(folder: Path) -> list[str]:
+    """Why the files of a library's folder that say what it is cannot all be read. By the names that
+    the folders list: a system that ignores case opens `Source.toml` as source.toml."""
+    if "library.toml" not in {path.name for path in folder.iterdir()}:
+        return miscased(folder, {"library.toml"}) or ["holds no library.toml"]
+    if wrong := miscased(folder, {"versions"}):
+        return wrong
+    found = []
+    for path in sorted((folder / "versions").iterdir()) if (folder / "versions").is_dir() else []:
+        if path.name.startswith(".") and not path.is_dir():
+            continue
+        where = f"versions/{path.name}"
+        if not path.is_dir():
+            found.append(f"{where}: not the folder of a version")
+        elif "source.toml" not in {file.name for file in path.iterdir()}:
+            found += [f"{where}/{problem}" for problem in miscased(path, {"source.toml"})] or [
+                f"{where}: holds no source.toml"]
+    return found
+
+
+def symbolic_links(root: Path) -> list[str]:
+    """Every link in what mud may read of the index: it could lead anywhere on a user's machine."""
+    found = []
+    for top in (root / "libraries", root / "measured"):
+        for path in (top, *sorted(top.rglob("*"))):
+            if path.is_symlink():
+                found.append(f"{path.relative_to(root).as_posix()}: a symbolic link")
+    return found
+
+
+def size_read(root: Path) -> int:
+    """How much the files hold that mud reads of the index."""
+    files = [root / "measured" / "installs.txt", *root.glob("libraries/*/library.toml")]
+    for version in root.glob("libraries/*/versions/*"):
+        files += [version / "source.toml", *(version / "patches").rglob("*"), *(version / "files").rglob("*")]
+    return sum(path.stat().st_size for path in files if path.is_file())
 
 
 def library_problems(folder: Path, root: Path) -> tuple[str, list[str]]:
     """The name a folder's library gives itself, and what is wrong with it, by file."""
-    if not (folder / "library.toml").is_file():
-        return "", ["holds no library.toml"]
+    if wrong := missing(folder):
+        return "", wrong
     found = folder_problems(folder, OF_LIBRARY)
     try:
         read = library.load_library(folder)
@@ -157,8 +239,6 @@ def library_problems(folder: Path, root: Path) -> tuple[str, list[str]]:
         if (version.folder / "patches").is_dir():
             found += [f"{own}/patches/{patch.name}: {problem}"
                       for patch in sorted((version.folder / "patches").iterdir()) for problem in patch_problems(patch)]
-        found += [f"{own}/files/{path.relative_to(version.folder / 'files')}: a symbolic link"
-                  for path in sorted((version.folder / "files").rglob("*")) if path.is_symlink()]
     for example in sorted({version.example for version in read.versions if version.example}):
         try:
             found += [f"{example.relative_to(folder)}: {problem}" for problem in example_problems(example)]
@@ -171,9 +251,13 @@ def library_problems(folder: Path, root: Path) -> tuple[str, list[str]]:
 
 
 def problems(root: Path) -> list[str]:
+    if links := symbolic_links(root):
+        return links  # nothing is read through one
     found, folders = [], {}
+    if (size := size_read(root)) > LARGEST:
+        found.append(f"libraries: what mud reads of the index is {size} bytes, more than {LARGEST}")
     for folder in sorted((root / "libraries").iterdir()):
-        if folder.name.startswith("."):
+        if folder.name.startswith(".") and not folder.is_dir():
             continue
         where = f"libraries/{folder.name}"
         if not folder.is_dir():
