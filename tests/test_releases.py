@@ -173,8 +173,11 @@ def a_pull_request(number, version, **changed):
 
 
 class Branches(unittest.TestCase):
-    def needed(self, release, there=(), opened=(), closed=(), runs=0):
-        with mock.patch.object(releases, "gh", return_value={"total_count": runs}):
+    def needed(self, release, there=(), opened=(), closed=(), runs=(), statuses=()):
+        def gh(what):
+            return {"statuses": list(statuses)} if what.endswith("/status") else {"workflow_runs": list(runs)}
+
+        with mock.patch.object(releases, "gh", gh):
             return releases.needed(release, "o/r", list(there), list(opened), list(closed))
 
     def test_what_is_made(self):
@@ -188,7 +191,24 @@ class Branches(unittest.TestCase):
             release = a_release()
             self.assertTrue(self.needed(release, [a_branch("1.1", ours=ours)]))
             self.assertTrue(release.build_only)
-            self.assertFalse(self.needed(a_release(), [a_branch("1.1", ours=ours)], runs=1))
+            for status in ("queued", "in_progress"):
+                run = {"id": 7, "status": status, "run_attempt": 1, "html_url": ""}
+                self.assertFalse(self.needed(a_release(), [a_branch("1.1", ours=ours)], runs=[run]))
+
+    def test_what_gave_no_result_is_started_again(self):
+        def again(attempt, *states):
+            release = a_release()
+            needed = self.needed(release, [a_branch("1.1")], statuses=[
+                {"context": label, "state": state, "description": "", "target_url": ""}
+                for label, state in zip(("Linux", "Windows", "macOS"), states)],
+                runs=[{"id": 7, "status": "completed", "run_attempt": attempt, "html_url": ""}])
+            return needed, release.run
+
+        self.assertEqual(again(1, "success", "success", "error"), (True, 7))
+        self.assertEqual(again(2), (True, 7))
+        self.assertEqual(again(3, "success", "success", "error"), (False, 0))
+        self.assertEqual(again(1, "success", "failure", "error"), (False, 0))  # it needs a person all the same
+        self.assertEqual(again(1, "success", "success", "success"), (False, 0))
 
     def test_a_pull_request_of_somebody(self):
         for changed in ({"headRefName": "mine"}, {"isCrossRepository": True}):
@@ -240,8 +260,10 @@ class Results(unittest.TestCase):
             "linux": (True, "builds and runs, 12 s, and 1 that use it"),
             "windows": (False, "mud build fails: error: no x | @somebody"),
             "macos": (False, "host, which uses it: mud build fails: error: no x | @somebody")})
-        self.assertEqual(releases.findings(self.PLAN, {**results, "linux": {}}, "success")["linux"],
-                         (False, "no result (and 1 more)"))
+        for linux, expected in (({}, (None, "no result (and 1 more)")),
+                                ({"greet": self.PASS}, (None, "host, which uses it: no result")),
+                                ({"host": self.FAIL}, (False, "host, which uses it: mud build fails: error: no x | @somebody (and 1 more)"))):
+            self.assertEqual(releases.findings(self.PLAN, {**results, "linux": linux}, "success")["linux"], expected)
         self.assertEqual({text for _, text in releases.findings(self.PLAN, results, "failure").values()},
                          {"the check of the files fails"})
 
@@ -253,14 +275,14 @@ class Results(unittest.TestCase):
                   "update/host-1.1": Build({"linux": good, "windows": bad, "macos": good}, "https://run/2"),
                   "update/other-1.1": Build({}, "https://run/3"), "update/tail-1.1": Build({}, "https://run/4", True)}
         text = releases.overview("o/r", waiting, builds, {"update/host-1.1": 8}, index)
-        ready, change, rest = text.index("## Ready to merge: 1"), text.index("## Settings need a change: 2"), text.index("## Not built yet: 1")
-        self.assertLess(ready, change)
-        self.assertLess(change, rest)
+        ready, change, none, rest = (text.index(head) for head in (
+            "## Ready to merge: 1", "## Settings need a change: 1", "## No result on every system: 1", "## Not built yet: 1"))
+        self.assertEqual(sorted((ready, change, none, rest)), [ready, change, none, rest])
         self.assertIn("| [greet 1.1](https://example.com/r) | 1.0 | builds and runs, 1 s |", text[ready:change])
         self.assertIn("https://github.com/o/r/compare/main...update/greet-1.1?expand=1&title=greet%201.1&body=", text[ready:change])
-        self.assertIn("| **mud build fails: a \\| b &#64;c &lt;d&gt;** |", text[change:rest])
-        self.assertIn("[#8](https://github.com/o/r/pull/8)", text[change:rest])
-        self.assertIn("did not come to an end", text[change:rest])
+        self.assertIn("| **mud build fails: a \\| b &#64;c &lt;d&gt;** |", text[change:none])
+        self.assertIn("[#8](https://github.com/o/r/pull/8)", text[change:none])
+        self.assertIn("| no result | no result | no result |", text[none:rest])
         self.assertIn("Nothing waits.", releases.overview("o/r", [], {}, {}, index))
 
     def test_the_result_takes_its_place_in_a_pull_request(self):
