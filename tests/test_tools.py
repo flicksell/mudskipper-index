@@ -179,6 +179,13 @@ class Runner(Tree):
         self.assertFalse((self.root / "work").exists())
         self.assertTrue((outside / "library.toml").is_file())
 
+    def test_an_example_that_names_its_library_is_built_as_it_says(self):
+        self.write("project/mud.toml", '[dependencies]\na = { find-variables = { A_HEADERS = true } }\n')
+        version = library.Version(self.root, "1.0", {"name": "a"}, {}, "", "", None)
+        self.assertTrue(corpus.lists_newest(self.root / "project", version, "a"))
+        self.assertFalse(corpus.lists_newest(self.root / "project", version, "a@0.9"))
+        self.assertFalse(corpus.lists_newest(self.root, version, "a"))
+
 
 class New(Tree):
     def make(self, *args):
