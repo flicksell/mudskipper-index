@@ -383,6 +383,14 @@ def create_scratch_project(project_dir: Path, example: Path) -> None:
                     ignore=shutil.ignore_patterns("example.toml"))
 
 
+def lists_newest(project_dir: Path, version: library.Version, label: str) -> bool:
+    """Whether the example's own mud.toml has the library already, with the settings its notes tell
+    a user to write. It names no version there, so an older one is still added, which fails."""
+    manifest = project_dir / "mud.toml"
+    name = version.entry["name"]
+    return label == name and manifest.is_file() and name in load_toml_file(manifest).get("dependencies", {})
+
+
 def build_add_command(
     mud_bin: str,
     lib: dict[str, Any],
@@ -1655,6 +1663,7 @@ def main(argv: list[str] | None = None) -> int:
             add_cmd, dep_mode = build_add_command(
                 mud_bin, lib, bare=args.bare, index_packages=index_packages
             )
+            add_cmds = [] if not args.bare and lists_newest(proj_dir, version, name) else [add_cmd]
             extra_add_cmds = [[mud_bin, "add", dep] for dep in example.get("deps", [])]
             build_cmd = [mud_bin, "build"]
             if args.jobs is not None:
@@ -1665,7 +1674,7 @@ def main(argv: list[str] | None = None) -> int:
             base_record["commands"] = [
                 *[shlex.join(cmd) for cmd in init_cmds],
                 *[shlex.join(cmd) for cmd in extra_add_cmds],
-                shlex.join(add_cmd),
+                *[shlex.join(cmd) for cmd in add_cmds],
                 shlex.join(build_cmd),
                 shlex.join(run_cmd),
             ]
@@ -1693,7 +1702,8 @@ def main(argv: list[str] | None = None) -> int:
                         starter_cpp.unlink()
                 stages = (
                     [("add", cmd) for cmd in extra_add_cmds]
-                    + [("add", add_cmd), ("build", build_cmd), ("run", run_cmd)]
+                    + [("add", cmd) for cmd in add_cmds]
+                    + [("build", build_cmd), ("run", run_cmd)]
                 )
                 rest = run_stages(
                     stages,
