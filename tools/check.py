@@ -5,10 +5,10 @@
 
 For each folder of libraries/: that library.toml and each source.toml parse and fit together, that
 the folder is named after the library's name and each version's after its version, that the
-description, the licence and the categories are there, that the source is pinned, that library.toml
-with its newest version says at most MAX_LINES lines or why it needs more, that there is an example,
-that a patch says why it is there, and that the links of its notes lead somewhere. Also what `mud`
-refuses in an index that it fetches: a symbolic link, a source that is on the machine, a patch that
+description, the licence and the categories are there, that the source is pinned, that `breaks-at` is
+a number the versions have and not what goes without saying, that library.toml with its newest version
+says at most MAX_LINES lines or why it needs more, that there is an example, that a patch says why it
+is there, and that the links of its notes lead somewhere. Also what `mud` refuses in an index that it fetches: a symbolic link, a source that is on the machine, a patch that
 makes a link, and files of more than LARGEST bytes. Prints every problem; exits 1 when there is one.
 
 `mud` itself checks every other rule when the build of a pull request loads the index.
@@ -103,6 +103,20 @@ def source_problems(entry: dict[str, Any]) -> list[str]:
     if "url" in entry and not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256", ""))):
         return ["`sha256` is not 64 hexadecimal characters"]
     return local_sources(entry)
+
+
+def boundary_problems(one: library.Library) -> list[str]:
+    """Why the `breaks-at` of a library cannot be meant, by the versions it has."""
+    if one.breaks_at is None:
+        return []
+    versions = [version.version for version in one.versions]
+    numbers = max(len(library.VERSION.fullmatch(version)[1].split(".")) for version in versions)
+    if one.breaks_at > numbers:
+        return [f"`{library.BREAKS_AT}` says that number {one.breaks_at} of a version breaks code, and none of its "
+                f"versions has more than {numbers}"]
+    if all(library.breaking_number(version) == one.breaks_at for version in versions):
+        return [f"`{library.BREAKS_AT} = {one.breaks_at}` is what mud takes for these versions without it: leave it out"]
+    return []
 
 
 def length_problems(common: str, own: str) -> list[str]:
@@ -224,6 +238,7 @@ def library_problems(folder: Path, root: Path) -> tuple[str, list[str]]:
     if folder.name != read.name:
         say(f"library.toml: `name` is {read.name!r}, but the folder is named {folder.name!r}")
     found += [f"library.toml: {problem}" for problem in about_problems(read.about)]
+    found += [f"library.toml: {problem}" for problem in boundary_problems(read)]
     found += [f"library.toml: {problem}" for problem in length_problems(
         (folder / "library.toml").read_text(encoding="utf-8"),
         (read.newest.folder / "source.toml").read_text(encoding="utf-8"))]

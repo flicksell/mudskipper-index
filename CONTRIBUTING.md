@@ -92,6 +92,7 @@ python3 tools/new.py https://github.com/leethomason/tinyxml2 11.1.0
 - **Leave the older versions.** Somebody has pinned them. A pull request that removes one fails its check.
 - **Read `library.toml` and the notes again.** A default, a dependency or the licence may have changed. What changed for good goes into `library.toml`, and what the older versions still need into theirs.
 - **`mud add` takes the newest version** as soon as the pull request is merged. Libraries that use this one are built with it on the pull request.
+- **`mud update` stops before a [breaking release](#breaking-releases).** It says that there is one, and takes it for those who name it.
 
 What is different in one version goes into its `source.toml`, which is laid over `library.toml` key by key. A table is merged, anything else takes the place of what is there, and `{ unset = true }` removes it:
 
@@ -124,6 +125,7 @@ The **Releases** workflow looks once a day where each library comes from. A rele
 The issue [**New versions waiting**](https://github.com/flicksell/mudskipper-index/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22New+versions+waiting%22) lists them all, with the result on each system:
 
 - **Ready to merge**: it builds everywhere. A maintainer opens its pull request with the link in its row, reads and merges it.
+- **Breaking releases**: code written for the newest version here may not work with it, whether it builds or not. Look at what else in the index uses the library before you merge one.
 - **Settings need a change**: it fails somewhere, and the row says how. This is the list to take work from.
 - **No result on every system**: nothing failed, but there was no machine for a system or its job was cut off. The next run starts what is missing again, three times at most.
 
@@ -140,6 +142,12 @@ To take one, make a branch from the one in the list, change what the build says 
 One version of a library waits at a time. A newer release takes the place of the one before, whose branch is deleted, unless somebody has pushed to it. A branch that is merged is deleted too. A run takes on at most five releases, those that have been out the longest first.
 
 **A release that should not come in**: open its pull request and close it. The branch is deleted, and it does not come back. The next release does.
+
+### Breaking releases
+
+`mud` reads a version as most libraries mean it: a new first number may break code that uses the library, and so may a new second number while the first is 0. So 12.0.0 is a breaking release after 11.2.0, and 0.72.0 after 0.71.0, but 12.2.1 is none after 12.0.0. A version that is a date, such as `2026.12.8` or `20190702`, says nothing about it and counts as none.
+
+`mud update` moves nobody across one unless they name the version. mud 0.1.0 does not stop: it takes the newest version there is, and says so when the first number rises.
 
 ### What is not watched
 

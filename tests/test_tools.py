@@ -72,6 +72,49 @@ class Library(Tree):
             with self.assertRaises(ValueError):
                 library.version_key(bad)
 
+    def test_which_versions_fit_together(self):
+        # The same rows as tests/unit/spec/spec_test.cpp of mud's repository.
+        for one, other, breaks_at, expected in (
+            # The first number that is not 0.
+            ("11.2.0", "12.2.1", None, False),  # fmt
+            ("12.0.0", "12.2.1", None, True),
+            ("3.50.4", "3.55.0", None, True),  # sqlite3
+            ("37.0", "38.0", None, False),  # protobuf
+            ("0.71.0", "0.72.0", None, False),  # cpp-httplib
+            ("0.8.3", "0.8.4", None, True),  # xxhash
+            ("0.9.1", "1.0", None, False),
+            ("0.0.4", "0.0.5", None, False),  # replxx
+            ("1.1.1", "1.1.1w", None, True),
+            ("2.0.0-rc1", "2.0.0", None, True),
+            ("1.4.370.0", "1.4.372", None, True),  # the Vulkan libraries
+            # A date breaks nothing by itself, and is on no side of a number that counts.
+            ("20190702", "20210625", None, True),  # argon2
+            ("2025.12.30", "2026.1.2", None, True),  # pl_mpeg
+            ("26.12.11", "27.1.1", None, False),
+            ("20190702", "1.0", None, False),
+            ("1989.1", "1990.1", None, False),
+            # `breaks-at`.
+            ("20250814.1", "20260817.0", 1, False),  # abseil
+            ("20260817.0", "20260817.1", 1, True),
+            ("1.92.0", "1.93.1", 2, False),  # imgui
+            ("1.93.0", "1.93.1", 2, True),
+            ("5.4.9", "5.5.0", 2, False),  # lua
+            ("26.12.11", "26.12.12", 3, False),  # flatbuffers
+            ("2026.12.14.0", "2026.12.21.0", 4, False),  # folly
+            ("14.2.1", "15.2.0", 0, True),  # harfbuzz
+            ("49", "50", 0, True),  # trompeloeil
+            ("0.5.1", "1.0", 0, True),
+            # A number that is left out is open.
+            ("12", "12.2.1", None, True),
+            ("0", "0.72.0", None, True),
+            ("0", "1.0", None, False),
+            ("1", "1.93.1", 2, True),
+        ):
+            with self.subTest(one=one, other=other, breaks_at=breaks_at):
+                self.assertEqual(library.compatible(one, other, breaks_at), expected)
+                self.assertEqual(library.compatible(other, one, breaks_at), expected)
+                self.assertTrue(library.compatible(one, one, breaks_at))
+
     def test_a_library_with_versions(self):
         self.write("libraries/a/versions/2.0/source.toml", SOURCE.format("2.0", ONES) + 'licence = "Zlib"\n')
         self.write("libraries/a/versions/3.0/source.toml", SOURCE.format("3.0", ONES) + 'withdrawn = "broken"\n')
@@ -113,12 +156,21 @@ class Check(Tree):
             (good + "x\n", "libraries/a/library.toml: "),
             (good + "x = [\n" + "  1,\n" * 40 + "]\n", "49 lines with its newest version, more than 40"),
             ("# Long because: it is not\n" + good, "need no"),
+            (good + "breaks-at = 4\n", "none of its versions has more than 3"),
+            (good + "breaks-at = 1\n", "is what mud takes for these versions without it"),
+            (good + "breaks-at = 5\n", "must be a number from 0 to 4"),
+            (good + "breaks-at = true\n", "must be a number from 0 to 4"),
         ):
             with self.subTest(expect):
                 self.write("libraries/a/library.toml", text)
                 self.refuses(expect)
         self.write("libraries/a/library.toml", "# Long because: of its files\n" + good + "x = [\n" + "  1,\n" * 40 + "]\n")
         self.assertEqual(check.problems(self.root), [])
+        self.write("libraries/a/library.toml", good + "breaks-at = 2\n")
+        self.assertEqual(check.problems(self.root), [])
+        read = library.load_library(self.root / "libraries/a")
+        self.assertEqual(read.breaks_at, 2)
+        self.assertNotIn("breaks-at", read.newest.entry)
 
     def test_what_a_version_says(self):
         good = SOURCE.format("1.2.3", ZEROS)
@@ -128,6 +180,7 @@ class Check(Tree):
             (good.replace(ZEROS, "v1"), "versions/1.2.3/source.toml: `rev` is not a full commit"),
             (good.replace("rev", "url", 1), "`sha256` is not 64"),
             (good + "find = { unset = true }\n", "`find` is not set in library.toml"),
+            (good + "breaks-at = 2\n", "`breaks-at` is the same for every version"),
         ):
             with self.subTest(expect):
                 self.write("libraries/a/versions/1.2.3/source.toml", text)
