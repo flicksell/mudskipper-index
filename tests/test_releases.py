@@ -44,7 +44,15 @@ class Schemes(unittest.TestCase):
             ("1.53.0-1", "1.53.0.1", "1.53.1-0", "1.53.1.0"), ("v3.2", "3.2.0", "v3.2.1", "3.2.1"),
             ("2026-12-08", "2026.12.8", "2027-01-05", "2027.1.5"), ("v2025.05.0", "2025.05.0", "v2026.01.0", "2026.01.0"),
             ("v2026.12.14.00", "2026.12.14.0", "v2027.01.04.00", "2027.1.4.0"), ("r63", "63", "r64", "64"),
-            ("20190702", "20190702", "20270101", "20270101"), ("v1.2.3", "1.2.3", "v1.3.0-rc1", None),
+            ("20190702", "20190702", "20270101", "20270101"), ("dec2026", "2026.12", "jan2027", "2027.1"),
+            ("may2026", "2026.5", "sept2026", "2026.9"), ("dec2026", "2026.12", "jan2027b", None),
+            ("RELEASE_20200207", "2020.2.7", "RELEASE_20270111", "2027.1.11"),
+            ("RELEASE_20200207", "2020.2.7", "version_1_0", None), ("Clipper2_2.0.1", "2.0.1", "Clipper2_2.1.0", "2.1.0"),
+            ("Clipper2_2.0.1", "2.0.1", "Clipper2_2.1.0_DLLs", None),
+            ("readline-8.3.tar.gz", "8.3", "readline-8.4.tar.gz", "8.4"),
+            ("readline-8.3.tar.gz", "8.3", "readline-8.4-rc1.tar.gz", None),
+            ("readline-8.3.tar.gz", "8.3", "readline-8.4.tar.gz.sig", None),
+            ("SDL2_ttf-2.24.0.tar.gz", "2.24.0", "SDL3_ttf-3.2.2.tar.gz", None), ("v1.2.3", "1.2.3", "v1.3.0-rc1", None),
             ("v1.2.3", "1.2.3", "v1.3.0.beta1", None), ("v1.2.3", "1.2.3", "v1.3.0\nx", None),
         ):
             with self.subTest(tag=tag, new=new):
@@ -53,10 +61,15 @@ class Schemes(unittest.TestCase):
                 self.assertEqual(scheme.version(new), expected)
 
     def test_a_tag_that_does_not_hold_the_version(self):
-        for tag, version in (("dec2026", "2026.12"), ("RELEASE_20200207", "2020.2.7"), ("1.2.3", "1.2.4"),
+        for tag, version in (("dec2026", "2026.11"), ("RELEASE_20200207", "2020.2.8"), ("1.2.3", "1.2.4"),
                              ("1.1.1w", "1.1.1w"), ("2.0.0-rc1", "2.0.0-rc1"), ("latest", "1.0")):
             with self.subTest(tag):
                 self.assertIsNone(releases.scheme_of(tag, version))
+
+
+    def test_a_name_is_no_pre_release(self):
+        tags = Upstream([Tag("libevdev-1.14.0", ONES), Tag("v1.14.0-dev", ONES), Tag("1.14.0beta2", ONES)])
+        self.assertEqual(list(releases.schemes_of("", "1.14.0", tags)), ["libevdev-1.14.0"])
 
 
 class Recorded(unittest.TestCase):
@@ -155,6 +168,79 @@ class Archives(unittest.TestCase):
         with self.assertRaisesRegex(releases.Skip, "does not answer"):
             releases.release_of(one, {asked[0]: None})
         self.assertEqual(releases.GITHUB.fullmatch(url)[1], "o/r")
+
+    def test_a_folder_of_archives(self):
+        index = library.load_index(REPO)
+        one = index["readline"]
+        folder = "https://ftp.gnu.org/gnu/readline/"
+        self.assertEqual(releases.sources(one), [folder])
+        here = one.newest.version
+        page = f"""<a href="?C=N;O=D">Name</a> <a href="/gnu/">Up</a> <a href="readline-{here}.tar.gz">x</a>
+                   <A HREF='readline-99.1.tar.gz'>x</A> <a href="readline-99.1.tar.gz.sig">x</a> <a href="readline-99.2-rc1.tar.gz">x</a>"""
+        with mock.patch.object(releases, "open_url") as opened:
+            answer = opened.return_value.__enter__.return_value
+            answer.read.return_value = page.encode()
+            answer.headers = {"Last-Modified": "Mon, 04 Jan 2027 10:00:00 GMT"}
+            known = releases.ask({folder})
+            found = releases.release_of(one, known)
+        self.assertEqual((found.version, found.date[:10], found.link), ("99.1", "2027-01-04", folder))
+        self.assertEqual(found.text, f'version = "99.1"\nurl = "{folder}readline-99.1.tar.gz"\n')
+        with self.assertRaisesRegex(releases.Skip, "lists no files"):
+            releases.release_of(one, {folder: None})
+
+    def test_a_repository_that_did_not_answer_among_others(self):
+        def gh(*_, body, **__):
+            names = re.findall(r'owner: "(\w+)"', body["query"])
+            there = {"latestRelease": None, "releases": {"nodes": []}, "refs": {"nodes": []}}
+            return {"data": {f"r{i}": None if name == "gone" or name == "slow" and len(names) > 1 else there
+                             for i, name in enumerate(names)}}
+
+        with mock.patch.object(releases, "gh", gh):
+            found = releases.ask_github(["a/a", "slow/b", "gone/c"])
+        self.assertEqual({name: upstream is not None for name, upstream in found.items()},
+                         {"a/a": True, "slow/b": True, "gone/c": False})
+
+
+class Together(unittest.TestCase):
+    def setUp(self):
+        self.index = library.load_index(REPO)
+        self.names = library.together(self.index, "qtsvg")
+        self.here = self.index["qt"].newest
+
+    def known(self, *without):
+        """What the repositories of Qt say when 6.99.0 is out, but not yet of `without`."""
+        old = Tag(self.here.entry["tag"], ONES, "2026-12-01", "2026-12-01")
+        new = Tag("v6.99.0", "2" * 40, "2027-01-04", "2027-01-04")
+        return {self.index[name].newest.entry["git"]: Upstream([old] if name in without else [old, new]) for name in self.names}
+
+    def test_who_is(self):
+        self.assertEqual(self.names[0], "qt")
+        self.assertGreater(len(self.names), 10)
+        self.assertNotIn("quill", self.names)
+        self.assertEqual(library.together(self.index, "zlib"), ["zlib"])
+
+    def test_one_release_for_all(self):
+        release = releases.release_of_all(self.names, self.index, self.known())
+        self.assertEqual((release.name, release.version, len(release.files)), ("qt", "6.99.0", len(self.names)))
+        self.assertIn('tag = "v6.99.0"', release.files["libraries/qtsvg/versions/6.99.0/source.toml"])
+        # As it is after its way through a file.
+        self.assertEqual(Release(**json.loads(json.dumps(vars(release)))).files, release.files)
+        self.assertIsNone(releases.release_of_all(self.names, self.index, self.known(*self.names)))
+
+    def test_none_goes_ahead(self):
+        with self.assertRaisesRegex(releases.Held, "6.99.0 is out, but not yet for qtsvg, which it is released with"):
+            releases.release_of_all(self.names, self.index, self.known("qtsvg"))
+
+    def test_what_is_said_of_it(self):
+        waiting = a_branch("6.99.0", name="qt")
+        self.assertIn(f"nothing else: {', '.join(self.names)}.", releases.description(waiting, self.index, Build({})))
+        text = releases.overview("o/r", [waiting], {waiting.branch: Build({})}, {}, self.index)
+        self.assertIn(f"| [qt 6.99.0](https://example.com/r), with the {len(self.names) - 1} released with it |", text)
+        planned = {"entries": {name: {"why": "changed", "pin": "", "systems": ["linux", "macos"]} for name in ("qt", "qtsvg")}}
+        good = {"result": "pass", "seconds": 1}
+        found = releases.findings(planned, {"linux": {"qt": good, "qtsvg": good}, "windows": {}, "macos": {"qt": good}}, "success")
+        self.assertEqual(found["linux"], (True, "all 2 build and run"))
+        self.assertEqual(found["macos"], (None, "qtsvg: no result"))
 
 
 def a_release(**changed):
@@ -285,6 +371,30 @@ class Results(unittest.TestCase):
         self.assertIn("| no result | no result | no result |", text[none:rest])
         self.assertIn("Nothing waits.", releases.overview("o/r", [], {}, {}, index))
 
+    def test_the_issue_names_what_is_not_watched(self):
+        issue = {"number": 8, "title": releases.ISSUE, "state": "open", "body": None}
+
+        def gh(what, *_, body=None, **__):
+            if body:
+                issue.update(body)
+            return [dict(issue)]
+
+        def write(**more):
+            with (mock.patch.object(releases, "gh", gh), mock.patch.object(releases, "index_of_main", return_value={}),
+                  mock.patch.object(releases, "branches", return_value=[]), mock.patch("builtins.print"),
+                  mock.patch.object(releases, "pull_requests", return_value=[])):
+                releases.write_down("o/r", **more)
+            return issue["body"]
+
+        rows = [("a", "no tags"), ("b", "no list"), ("c", "no tags")]
+        text = write(unwatched=rows)
+        self.assertIn("## Not watched: 3", text)
+        self.assertIn("| Library | Why |\n|---|---|\n| a, c | no tags |\n| b | no list |\n", text)
+        # The end of a build and a look at one library know nothing of it.
+        issue["body"] = text.replace("\n", "\r\n")
+        self.assertEqual(write().replace("\r\n", "\n"), text)
+        self.assertNotIn("Not watched", write(unwatched=[]))
+
     def test_the_result_takes_its_place_in_a_pull_request(self):
         index = library.load_index(REPO)
         body = releases.description(a_branch("99.0", name="cpptrace"), index, Build({}))
@@ -314,7 +424,9 @@ class Runs(unittest.TestCase):
               mock.patch.dict("os.environ", GITHUB_REPOSITORY="o/r"),
               mock.patch("sys.argv", ["releases.py", "find", "--libraries", "zlib,fmt, zstd", "--most", "2", "--out", str(out)])):
             self.assertEqual(releases.main(), 0)
-        self.assertEqual([one["name"] for one in json.loads(out.read_text(encoding="utf-8"))], ["fmt", "zstd"])
+        said_of_it = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual([one["name"] for one in said_of_it["releases"]], ["fmt", "zstd"])
+        self.assertIsNone(said_of_it["unwatched"])
         self.assertTrue(any(re.match(r"- zlib 1.1: .* more than 2 in one run", str(call.args[0])) for call in
                             said.call_args_list if call.args))
 

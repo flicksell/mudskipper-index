@@ -22,6 +22,9 @@ ABOUT = ("title", "description", "licence", "categories", "homepage", "documenta
 OF_VERSION = ("version", "tag", "rev", "url", "sha256", "withdrawn")
 SYSTEMS = ("linux", "macos", "windows")
 UNSET = {"unset": True}
+# Libraries that upstream releases as one and that build with each other at one version only: the one
+# that stands for all, and what the address of each begins with.
+TOGETHER = {"qt": "https://github.com/qt/"}
 
 
 class BadIndex(Exception):
@@ -155,6 +158,15 @@ def load_index(root: Path) -> dict[str, Library]:
             raise BadIndex(f"{file}: `{library.name}` is the name of {libraries[library.name].folder} too")
         libraries[library.name] = library
     return dict(sorted(libraries.items()))
+
+
+def together(index: dict[str, Library], name: str) -> list[str]:
+    """The libraries that are released with this one, itself among them, the one that stands for all first."""
+    for head, address in TOGETHER.items():
+        members = [n for n, one in index.items() if str(one.newest.entry.get("git", "")).startswith(address)]
+        if name in members:
+            return sorted(members, key=lambda n: (n != head, n))
+    return [name]
 
 
 def program(example: Path | None) -> tuple[str, str] | None:

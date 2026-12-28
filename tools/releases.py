@@ -19,6 +19,10 @@ A release is a tag written as the one of the newest version here is, whatever it
 upstream's latest may be written plainly instead, as `1.3.0` or `v1.3.0`. One that upstream marks as a
 pre-release is none. A release with another first number than the newest version here counts when it
 is upstream's latest.
+
+Where an archive comes from a server that is not GitHub, and no repository with tags is known, the files
+that the server lists beside it are looked through in the same way. Libraries that are released together
+(TOGETHER of library.py) get one branch with a new version of each.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import html
+import http.client
 import json
 import os
 import re
@@ -38,6 +43,8 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
@@ -69,13 +76,23 @@ QUERY = """%s: repository(owner: "%s", name: "%s") {
 }"""
 
 # Tags of these with an odd second number (glib 2.91.1) lead to the next release and are none.
-ODD_IS_UNSTABLE = {"cairo", "glib", "pixman"}
+ODD_IS_UNSTABLE = {"cairo", "glib", "pixman", "sdl3_mixer", "sdl3_net"}
 # Hosts where 2.17.91 leads to 2.18.0.
 NINETY_IS_UNSTABLE = re.compile(r"https://gitlab\.(?:freedesktop|gnome)\.org/")
-PRE = re.compile(r"(?i)rc|alpha|beta|pre|dev|snapshot")
+PRE = re.compile(r"(?i)(?<![a-z])(?:rc|alpha|beta|pre|dev|snapshot)")  # and not libevdev-1.14.0
 PLAIN = re.compile(r"v?(\d+(?:\.\d+){1,3})")
 
+# A tag with a date that the index writes with dots: `dec2026` for 2026.12, `RELEASE_20200207` for 2020.2.7.
+MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+DATES = (r"(?P<month>jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)(?P<year>(?:19|20)\d\d)",
+         r"(?P<year>(?:19|20)\d\d)(?P<month>0[1-9]|1[0-2])(?P<day>[0-3]\d)")
+# Why an archive from a server that is not GitHub is not watched.
+NOTHING_SAID = "no repository with a tag for the version here is known, and the server of its archive lists no files"
+# As much as is read of the page that lists a folder.
+LISTING = 1 << 23
+
 BUILD, BUILD_END = "<!-- build -->", "<!-- /build -->"
+UNWATCHED, UNWATCHED_END = "<!-- not watched -->", "<!-- /not watched -->"
 
 
 class Skip(Exception):
@@ -105,7 +122,31 @@ class Scheme:
         return ".".join(str(int(n)) if self.bare else n for n in numbers)
 
 
-def scheme_of(tag: str, version: str) -> Scheme | None:
+@dataclass(frozen=True)
+class Dates:
+    """How a library writes its tags when they are dates."""
+
+    pattern: re.Pattern[str]
+
+    def version(self, tag: str) -> str | None:
+        match = self.pattern.fullmatch(tag)
+        if not match:
+            return None
+        month = match["month"]
+        numbers = [match["year"], month if month.isdigit() else MONTHS.index(month[:3]) + 1, match.groupdict().get("day")]
+        return ".".join(str(int(n)) for n in numbers if n is not None)
+
+
+def dates_of(tag: str, version: str) -> Dates | None:
+    for form in DATES:
+        for found in re.finditer(form, tag):
+            scheme = Dates(re.compile(re.escape(tag[:found.start()]) + form + re.escape(tag[found.end():])))
+            if scheme.version(tag) == version:
+                return scheme
+    return None
+
+
+def scheme_of(tag: str, version: str) -> Scheme | Dates | None:
     """The scheme of a tag that is known to be of `version`, None when it does not hold its numbers."""
     wanted, letter, (release, _) = library.version_key(version)
     if letter or not release:
@@ -123,7 +164,7 @@ def scheme_of(tag: str, version: str) -> Scheme | None:
             pattern = re.compile(rf"{re.escape(tag[:used[0].start()])}(\d+(?:{separator}\d+){{0,3}}){tail}")
             zeros = any(len(run[0]) > 1 and run[0][0] == "0" for run in used)
             return Scheme(pattern, zeros and ".".join(run[0] for run in used) != version)
-    return None
+    return dates_of(tag, version)
 
 
 @dataclass
@@ -157,7 +198,7 @@ def line_of_name(one: library.Library) -> int | None:
     return next((int(n) for n in re.findall(r"(?<=[a-z])\d+(?![0-9a-z])", one.name) if majors == {int(n)}), None)
 
 
-def newer(one: library.Library, schemes: list[Scheme], upstream: Upstream, url: str = "") -> tuple[str, Tag] | None:
+def newer(one: library.Library, schemes: list[Scheme | Dates], upstream: Upstream, url: str = "") -> tuple[str, Tag] | None:
     """The release to add, as the module's text says it, of what the repository at `url` holds. Raises
     Held when there is one that a person has to decide on."""
     key = library.version_key
@@ -230,6 +271,8 @@ def ask_github(names: list[str]) -> dict[str, Upstream | None]:
         said = answer["data"].get(f"r{i}")
         found[name] = None
         if said is None:
+            if len(names) > 1:  # GitHub may have given up on it among so many
+                found |= ask_github([name])
             continue
         releases = {release["tagName"]: release for release in said["releases"]["nodes"]}
         tags = []
@@ -256,13 +299,28 @@ def ask_git(url: str) -> Upstream | None:
     return Upstream([Tag(name, refs.get(name + "^{}", sha)) for name, sha in refs.items() if not name.endswith("^{}")])
 
 
+def open_url(url: str, method: str = "GET") -> Any:
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "curl/8"}, method=method), timeout=120)
+
+
+def ask_folder(url: str) -> Upstream | None:
+    """The files that a server lists in a folder, each as a tag, None when it lists none."""
+    try:
+        with open_url(url) as response:
+            page = response.read(LISTING).decode("utf-8", "replace")
+    except (OSError, ValueError, http.client.HTTPException):
+        return None
+    names = {link.rpartition("/")[2] for link in re.findall(r"""(?i)href=["']?([^"'?#\s>]+)""", page)} - {""}
+    return Upstream([Tag(name, "") for name in sorted(names)]) if names else None
+
+
 def ask(urls: set[str]) -> dict[str, Upstream | None]:
     names = {url: match[1] for url in urls if (match := GITHUB.fullmatch(url))}
     asked = sorted(set(names.values()))
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         batches = pool.map(ask_github, [asked[i:i + BATCH] for i in range(0, len(asked), BATCH)])
         others = sorted(urls - names.keys())
-        found = dict(zip(others, pool.map(ask_git, others)))
+        found = dict(zip(others, pool.map(lambda url: ask_folder(url) if is_folder(url) else ask_git(url), others)))
         known = {name: upstream for batch in batches for name, upstream in batch.items()}
     return {**found, **{url: known[name] for url, name in names.items()}}
 
@@ -273,6 +331,15 @@ def date_of(url: str, rev: str) -> str:
         plan.git("init", "--quiet", "--bare", cwd=Path(folder))
         plan.git("fetch", "--quiet", "--depth", "1", "--filter=tree:0", "--", url, rev, cwd=Path(folder))
         return plan.git("log", "-1", "--format=%cI", rev, cwd=Path(folder)).stdout.strip()
+
+
+def modified(url: str) -> str:
+    """When a file was put on its server, or today where that does not say it."""
+    try:
+        with open_url(url, "HEAD") as response:
+            return parsedate_to_datetime(response.headers["Last-Modified"]).isoformat()
+    except (OSError, ValueError, TypeError, http.client.HTTPException):
+        return datetime.now(UTC).isoformat()
 
 
 # ------------------------------------------------------------ one library
@@ -292,15 +359,26 @@ class Release:
     compare: str = ""
     build_only: bool = False  # the branch is there and was never built
     run: int = 0  # the run to start again where it gave no result
+    others: dict[str, str] = field(default_factory=dict)  # folder -> source.toml, of what is released with it
+
+    @property
+    def files(self) -> dict[str, str]:
+        return {f"{folder}/versions/{self.version}/source.toml": text
+                for folder, text in {self.folder: self.text, **self.others}.items()}
 
 
 def sources(one: library.Library) -> list[str]:
-    """The repositories to ask, the best first."""
+    """The repositories to ask, the best first, and the folder that an archive is in."""
     entry = one.newest.entry
     if "git" in entry:
         return [entry["git"]]
-    own = [entry["url"]] if GITHUB.fullmatch(entry["url"]) else []
-    return own or [url for url in entry.get("repositories", []) if "://" in url]
+    if GITHUB.fullmatch(entry["url"]):
+        return [entry["url"]]
+    return [*(url.rstrip("/") for url in entry.get("repositories", []) if "://" in url), entry["url"].rpartition("/")[0] + "/"]
+
+
+def is_folder(url: str) -> bool:
+    return url.endswith("/")
 
 
 def tag_in(url: str) -> str:
@@ -334,7 +412,7 @@ def sha256_of(url: str) -> str:
     return digest.hexdigest()
 
 
-def schemes_of(tag: str, version: str, upstream: Upstream) -> dict[str, Scheme]:
+def schemes_of(tag: str, version: str, upstream: Upstream) -> dict[str, Scheme | Dates]:
     """How the library writes its tags, by the tags that say so: that of the version here, or, for one
     without, every tag of the repository that holds its numbers."""
     tags = [tag] if tag else [t.name for t in upstream.tags if not PRE.search(t.name)]
@@ -345,15 +423,14 @@ def release_of(one: library.Library, known: dict[str, Upstream | None]) -> Relea
     """The release to add to a library, without the text of its source.toml when it is an archive."""
     entry, version = one.newest.entry, one.newest.version
     asked = sources(one)
-    if not asked:
-        raise Skip("comes as an archive, and `repositories` does not say where it is developed")
-    tag = entry.get("tag") or tag_in(entry.get("url", ""))
+    named = entry.get("tag") or tag_in(entry.get("url", ""))
     for url in asked:
+        tag = entry["url"].rpartition("/")[2] if is_folder(url) else named
         upstream = known[url]
         if upstream is None:
             continue
         schemes = schemes_of(tag, version, upstream)
-        if len(upstream.tags) >= TAGS and not any(found.version(t.name) == version for found in schemes.values()
+        if len(upstream.tags) >= TAGS and not is_folder(url) and not any(found.version(t.name) == version for found in schemes.values()
                                                   for t in upstream.tags):
             # One that tags each build has its releases further back than GitHub was asked for.
             names = {t.name for t in upstream.tags}
@@ -366,6 +443,9 @@ def release_of(one: library.Library, known: dict[str, Upstream | None]) -> Relea
         if found is None:
             return None
         new, new_tag = found
+        if is_folder(url):
+            text = f'version = "{new}"\nurl = "{url}{new_tag.name}"\n'
+            return Release(one.name, one.folder.relative_to(ROOT).as_posix(), new, version, text, modified(url + new_tag.name), url)
         old_tag = next(iter(schemes))
         date = new_tag.date or date_of(url, new_tag.rev)
         home = GITHUB.fullmatch(url)
@@ -379,10 +459,35 @@ def release_of(one: library.Library, known: dict[str, Upstream | None]) -> Relea
             text = f'version = "{new}"\nurl = "{archive_of(entry["url"], version, new, old_tag, new_tag.name)}"\n'
         return Release(one.name, one.folder.relative_to(ROOT).as_posix(), new, version, text, date, link, compare)
     if all(known[url] is None for url in asked):
-        raise Skip(f"{asked[0]} does not answer")
-    if tag:
-        raise Skip(f"its tag `{tag}` does not hold the version {version}")
-    raise Skip(f"its repository has no tag for {version}, which is pinned by its {'commit' if 'git' in entry else 'archive'}")
+        raise Skip(NOTHING_SAID if any(map(is_folder, asked)) else "its repository does not answer")
+    if named:
+        raise Skip(f"its tag `{named}` does not hold the version {version}")
+    # One text for all that have the same reason: the issue lists them together.
+    if "git" not in entry:
+        raise Skip(NOTHING_SAID)
+    if any(known[url] and known[url].tags for url in asked):
+        raise Skip("the commit here has no tag, so none of its tags says how the next release is written")
+    raise Skip("its repository has no tags: it makes no releases")
+
+
+def release_of_all(names: list[str], index: dict[str, library.Library], known: dict[str, Upstream | None]) -> Release | None:
+    """The release of libraries that are released together, the first for all of them: at a version that
+    each of them has."""
+    found = {}
+    for name in names:
+        try:
+            found[name] = release_of(index[name], known)
+        except Skip as why:
+            raise type(why)(str(why) if len(names) == 1 else f"{name}, which is released with it: {why}") from why
+    versions = {release.version for release in found.values() if release}
+    if not versions:
+        return None
+    newest = max(versions, key=library.version_key)
+    if behind := [name for name, release in found.items() if release is None or release.version != newest]:
+        raise Held(f"{newest} is out, but not yet for {', '.join(behind)}, which it is released with")
+    first, *others = found.values()
+    first.others = {release.folder: release.text for release in others}
+    return first
 
 
 # ------------------------------------------------------------ the branches that are there
@@ -451,14 +556,13 @@ def said(waiting: Waiting, what: str) -> str:
 def needed(release: Release, repo: str, there: list[Waiting], opened: list[dict[str, Any]],
            closed: list[dict[str, Any]]) -> bool:
     """Whether a branch is to be made or built. Raises Skip when a person has a hand in it."""
-    path = f"{release.folder}/versions/{release.version}/source.toml"
     branch = f"{BRANCH}{release.name}-{release.version}"
 
     def of_the_branch(pr: dict[str, Any]) -> bool:
         return pr["headRefName"] == branch and not pr["isCrossRepository"]
 
     for pr in opened:
-        if not of_the_branch(pr) and any(file["path"] == path for file in pr["files"]):
+        if not of_the_branch(pr) and any(file["path"] in release.files for file in pr["files"]):
             raise Skip(f"#{pr['number']} adds it")
     for pr in closed:
         if of_the_branch(pr) and not pr["mergedAt"] and not any(map(of_the_branch, opened)):
@@ -492,7 +596,9 @@ def find(args: argparse.Namespace) -> int:
     names = list(index) if args.libraries.strip() == "all" else [n.strip() for n in args.libraries.split(",") if n.strip()]
     if unknown := [name for name in names if name not in index]:
         sys.exit(f"error: no library by this name: {', '.join(unknown)}")
-    known = ask({url for name in names for url in sources(index[name])})
+    # Those that are released together, by the one that stands for all.
+    groups = {members[0]: members for name in names if (members := library.together(index, name))}
+    known = ask({url for members in groups.values() for name in members for url in sources(index[name])})
     repo = os.environ["GITHUB_REPOSITORY"]
     fetch_branches()
     there = branches(index)
@@ -502,9 +608,9 @@ def find(args: argparse.Namespace) -> int:
     found: list[Release] = []
     waiting: list[tuple[str, str]] = []
     unwatched: list[tuple[str, str]] = []
-    for name in names:
+    for name, members in groups.items():
         try:
-            release = release_of(index[name], known)
+            release = release_of_all(members, index, known)
         except Held as why:
             waiting.append((name, str(why)))
             continue
@@ -529,9 +635,12 @@ def find(args: argparse.Namespace) -> int:
             waiting.append((f"{release.name} {release.version}", str(why)))
             continue
         chosen.append(release)
-    Path(args.out).write_text(json.dumps([vars(release) for release in chosen], indent=2) + "\n", encoding="utf-8")
+    # A look at some libraries says nothing of the others.
+    said = {"releases": [vars(release) for release in chosen], "unwatched": unwatched if len(names) == len(index) else None}
+    Path(args.out).write_text(json.dumps(said, indent=2) + "\n", encoding="utf-8")
 
-    print(f"{len(names)} libraries, {len(names) - len(unwatched)} of them watched.\n\n## New: {len(chosen)}\n")
+    count = sum(map(len, groups.values()))
+    print(f"{count} libraries, {count - len(unwatched)} of them watched.\n\n## New: {len(chosen)}\n")
     for release in chosen:
         print(f"- [{release.name} {release.version}]({release.link}), {release.date[:10]}, after {release.before}")
     for head, rows in (("Left for now", waiting), ("Not watched", unwatched)):
@@ -596,13 +705,20 @@ def description(one: Waiting, index: dict[str, library.Library], build: Build) -
     before, folder = index[one.name].newest, f"libraries/{index[one.name].folder.name}"
     date, _, link = said(one, "Released on").partition(" ")
     since, _, compare = said(one, "Changes since").partition(" ")
+    members = library.together(index, one.name)
+    adds = f"This adds `{folder}/versions/{one.version}/source.toml` and changes nothing else."
+    if len(members) > 1:
+        adds = (f"These are released together, and this adds the `source.toml` of {one.version} to each and changes "
+                f"nothing else: {', '.join(members)}.")
     parts = [f"[{one.title}]({link}) was released on {date}. The newest version here is {before.version}."
-             + (f" [What changed since {since}]({compare})." if compare else ""),
-             f"This adds `{folder}/versions/{one.version}/source.toml` and changes nothing else."]
-    own = [f"`{key}`" for key in library.read_toml(before.folder / "source.toml") if key not in (*library.OF_VERSION, "git")]
-    own += [f"`{path.name}/`" for path in sorted(before.folder.iterdir()) if path.is_dir()]
-    if own:
-        parts.append(f"{before.version} has {', '.join(own)} of its own, which this version is built without.")
+             + (f" [What changed since {since}]({compare})." if compare else ""), adds]
+    for name in members:
+        last = index[name].newest
+        own = [f"`{key}`" for key in library.read_toml(last.folder / "source.toml") if key not in (*library.OF_VERSION, "git")]
+        own += [f"`{path.name}/`" for path in sorted(last.folder.iterdir()) if path.is_dir()]
+        if own:
+            of = f"{name} {last.version}" if len(members) > 1 else last.version
+            parts.append(f"{of} has {', '.join(own)} of its own, which this version is built without.")
     return "\n\n".join([*parts, f"{BUILD}\n{build_text(build)}\n{BUILD_END}\n"])
 
 
@@ -639,6 +755,8 @@ def overview(repo: str, waiting: list[Waiting], builds: dict[str, Build], prs: d
                                               quote_via=urllib.parse.quote)
                 pull = f"[Open the pull request](https://github.com/{repo}/compare/main...{one.branch}?{text})"
             title = f"[{one.title}]({link})" if link else one.title
+            if more := len(library.together(index, one.name)) - 1:
+                title += f", with the {more} released with it"
             rows.append(f"| {title} | {index[one.name].newest.version} | {' | '.join(build.cells())} | "
                         f"{f'[Build]({build.run})' if build.run else ''} | {pull} |")
         if rows:
@@ -650,13 +768,27 @@ def overview(repo: str, waiting: list[Waiting], builds: dict[str, Build], prs: d
     return "\n\n".join(parts) + "\n"
 
 
-def write_down(repo: str, make: bool = False) -> None:
+def not_watched(rows: list[tuple[str, str]]) -> str:
+    """The part of the issue with the libraries whose releases nobody is told of, each once, by the reason."""
+    if not rows:
+        return ""
+    why: dict[str, list[str]] = {}
+    for name, reason in rows:
+        why.setdefault(reason, []).append(name)
+    lines = [f"| {', '.join(names)} | {reason} |" for reason, names in sorted(why.items(), key=lambda row: (-len(row[1]), row[0]))]
+    return "\n".join([f"## Not watched: {len(rows)}", "", f"A new version of these is added by hand. [Why]({GUIDE.partition('#')[0]}"
+                      "#what-is-not-watched).", "", "| Library | Why |", "|---|---|", *lines])
+
+
+def write_down(repo: str, make: bool = False, unwatched: list[tuple[str, str]] | None = None) -> None:
     """Brings the issue and the pull requests' texts to what the branches and the statuses say. Builds
     that end at the same time do this side by side: who has written looks again, so that the last to
-    write has seen everything."""
+    write has seen everything. Without `unwatched`, what the issue says of that stays."""
     found = [one for one in gh(f"repos/{repo}/issues?state=all&creator={urllib.parse.quote(BOT)}&per_page=100")
              if one["title"] == ISSUE and "pull_request" not in one]
     number, body = (found[0]["number"], found[0]["body"]) if found else (0, None)
+    rest = (body or "").replace("\r\n", "\n").partition(UNWATCHED)[2].partition(UNWATCHED_END)[0].strip()
+    rest = rest if unwatched is None else not_watched(unwatched)
     if found and found[0]["state"] == "closed" and make:
         gh(f"repos/{repo}/issues/{number}", "-X", "PATCH", body={"state": "open"})
     for _ in range(5):
@@ -670,6 +802,7 @@ def write_down(repo: str, make: bool = False) -> None:
                 if text.strip() != pr["body"].replace("\r\n", "\n").strip():
                     gh(f"repos/{repo}/pulls/{pr['number']}", "-X", "PATCH", body={"body": text})
         text = overview(repo, waiting, builds, {branch: pr["number"] for branch, pr in opened.items()}, index)
+        text += f"\n{UNWATCHED}\n{rest}\n{UNWATCHED_END}\n" if rest else ""
         if body is not None and text.strip() == body.replace("\r\n", "\n").strip():
             break
         if number:
@@ -687,12 +820,12 @@ def write_down(repo: str, make: bool = False) -> None:
 
 
 def push(release: Release) -> None:
-    """Pushes the branch of a release: main, and one commit with one file."""
+    """Pushes the branch of a release: main, and one commit with the source.toml of each library."""
     plan.git("checkout", "--quiet", "--force", "--detach", "origin/main")
-    file = ROOT / release.folder / "versions" / release.version / "source.toml"
-    file.parent.mkdir(parents=True)
-    file.write_text(release.text, encoding="utf-8", newline="\n")
-    plan.git("add", "--", str(file))
+    for path, text in release.files.items():
+        (ROOT / path).parent.mkdir(parents=True)
+        (ROOT / path).write_text(text, encoding="utf-8", newline="\n")
+        plan.git("add", "--", path)
     plan.git("-c", f"user.name={BOT}", "-c", f"user.email={BOT_EMAIL}", "commit", "--quiet", "-m", message(release))
     plan.git("push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCH}{release.name}-{release.version}")
 
@@ -738,7 +871,8 @@ def open_all(args: argparse.Namespace) -> int:
         return True
 
     fetch_branches()
-    for given in json.loads(Path(args.releases).read_text(encoding="utf-8")):
+    looked = json.loads(Path(args.releases).read_text(encoding="utf-8"))
+    for given in looked["releases"]:
         release = Release(**given)
         branch = f"{BRANCH}{release.name}-{release.version}"
         if release.run:  # what worked stays as it is
@@ -769,7 +903,7 @@ def open_all(args: argparse.Namespace) -> int:
                 continue
             print("\nThis repository does not let a workflow open pull requests: the issue has a link for each that does.")
             break
-    write_down(repo, make=True)
+    write_down(repo, make=True, unwatched=looked["unwatched"])
     return 1 if failed else 0
 
 
@@ -792,12 +926,14 @@ def findings(planned: dict[str, Any], results: dict[str, dict[str, Any]], check:
             found[system] = (False, wrong or "nothing was built")
         elif bad:
             text = re.sub(r"\*\*|`", "", cells[bad[0]][0]).replace("\\|", "|")
+            text = f"{bad[0]}: {text}" if len(own) > 1 and bad[0] in own else text
             more = f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""
             found[system] = (None if bad[0] in none else False,
                              text + more if bad[0] in own else f"{bad[0]}, which uses it: {text}{more}")
         else:
             users = len(cells) - len(own)
-            found[system] = (True, cells[own[0]][0] + (f", and {users} that use it" if users else ""))
+            works = cells[own[0]][0] if len(own) == 1 else f"all {len(own)} build and run"
+            found[system] = (True, works + (f", and {users} that use it" if users else ""))
     return found
 
 
