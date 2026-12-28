@@ -796,8 +796,9 @@ def findings(planned: dict[str, Any], results: dict[str, dict[str, Any]], check:
             found[system] = (None if bad[0] in none else False,
                              text + more if bad[0] in own else f"{bad[0]}, which uses it: {text}{more}")
         else:
-            users = len(cells) - len(own)
-            found[system] = (True, cells[own[0]][0] + (f", and {users} that use it" if users else ""))
+            users, left = len(cells) - len(own), len(planned.get("left_out", {}).get(system, {}))
+            found[system] = (True, cells[own[0]][0] + (f", and {users} that use it" if users else "")
+                             + (f"; {left} that use it not built" if left else ""))
     return found
 
 
