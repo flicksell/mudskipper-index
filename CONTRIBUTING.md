@@ -291,4 +291,9 @@ Where **Allow GitHub Actions to create and approve pull requests** is set (Setti
 gh workflow run corpus.yml -f libraries=zlib,fmt@11.2.0
 ```
 
-**A newer `mud`.** Write its commit, or the tag of its release, into `MUD_REF` in a pull request, which builds two libraries with it. A library may use a new key only once the `mud` that people have can read it: one that cannot load the index keeps the copy it has.
+**A newer `mud`.** Write its commit, or the tag of its release, into `MUD_REF` in a pull request, which builds two libraries with it.
+
+**A new key.** The `mud` people have is older than the index. From 0.1.1 on it passes over a key it does not know, and 0.1.0 refuses the whole index and stays with the copy it has. So a key comes in one of [two ways](https://github.com/flicksell/mudskipper/blob/main/docs/contracts/index.md#how-the-format-grows):
+
+- **An older `mud` can pass over it**, and does what it did before. It needs a release of `mud` that knows it, in `MUD_REF`, and its name in `KEYS` of `tools/check.py`, which refuses any other.
+- **It changes what is built or fetched.** Then [FORMAT](FORMAT) also rises by one, in the same pull request, and every older `mud` stays with the copy it has from then on. The number in `tools/check.py` rises with it.
