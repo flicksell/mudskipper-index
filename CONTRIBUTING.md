@@ -260,6 +260,8 @@ An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` an
 | **Main** | After the merge | The same builds again. What they found goes into `measured/` |
 | **Corpus** | Started by a maintainer | Any part of the index, or all of it |
 
+A second table in the result of **Build** names each library that uses something that changed and was not built, with the reason: it would take too long, it failed on that system last time, it was never built there, or it is an older version. A version that the pull request itself changes is always built.
+
 All of them build with the `mud` of the commit in [MUD_REF](MUD_REF). A pull request never changes `measured/`, and none waits for it.
 
 A pull request from a fork runs with a token that can only read, and has no secrets.

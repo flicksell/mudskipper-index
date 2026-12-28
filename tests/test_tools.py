@@ -452,18 +452,58 @@ class Plan(Tree):
         self.write("libraries/stb/example/main.cpp", "")
         with mock.patch.object(plan, "MOST_CHANGED", 0):
             found = self.after(self.plan_of)
-        self.assertEqual((found["whole"], list(found["entries"])), (1, ["stb"]))
+        self.assertEqual((found["whole"], list(found["entries"])), (["stb"], ["stb"]))
 
     def test_dependents(self):
         def measured():
             return plan.Measured(self.status, corpus.load_packages(self.root), "linux")
-        self.assertEqual(measured().dependents({"a"}), (["b"], []))
-        self.assertEqual(measured().dependents({"c"}), ([], []))
-        self.status["libraries"]["b"]["1.2.3"]["linux"]["seconds"] = plan.DEPENDENTS_SECONDS + 1
-        self.assertEqual(measured().dependents({"a"}), ([], ["b"]))
-        # One that failed before says nothing about the change.
-        self.status["libraries"]["b"]["1.2.3"]["linux"]["result"] = "fail"
-        self.assertEqual(measured().dependents({"a"}), ([], []))
+        self.assertEqual(measured().dependents({"a"}), (["b"], {}))
+        self.assertEqual(measured().dependents({"c"}), ([], {}))
+        b = self.status["libraries"]["b"]["1.2.3"]
+        b["linux"]["seconds"] = plan.DEPENDENTS_SECONDS + 1
+        self.assertEqual(measured().dependents({"a"}), ([], {"b": plan.LONG}))
+        # One that failed before says nothing about the change, but the result has to name it. What it
+        # needs is what it needed elsewhere.
+        b["linux"] = {"result": "fail", "reason": "no `x`", "seconds": 1}
+        self.assertEqual(measured().dependents({"a"}), ([], {"b": "failed there last time: no `x`"}))
+        del b["linux"]
+        self.assertEqual(measured().dependents({"a"}), ([], {"b": plan.NEVER}))
+        self.write("libraries/b/versions/1.0/source.toml", SOURCE.format("1.0", ONES) + 'deps = ["a"]\n')
+        self.write("libraries/b/versions/0.9/source.toml", SOURCE.format("0.9", ONES) + 'deps = ["a"]\nwithdrawn = "x"\n')
+        self.assertEqual(measured().dependents({"a"})[1], {"b": plan.NEVER, "b@1.0": plan.OLDER})
+
+    def report_of(self, planned, results=()):
+        folder = self.root / "results"
+        for system in plan.SYSTEMS:
+            self.write(f"results/results-{system}-1/results.json", json.dumps({"libraries": [
+                {"name": name, "result": "pass", "seconds": 1} for name in results]}))
+        self.write("plan.json", json.dumps(planned))
+        with mock.patch("builtins.print") as said:
+            code = plan.report(argparse.Namespace(plan=self.root / "plan.json", results=folder))
+        return code, said.call_args.args[0]
+
+    def test_the_result_names_what_was_not_built(self):
+        for system in ("windows", "macos"):
+            self.status["libraries"]["b"]["1.2.3"][system] = {"result": "fail", "reason": "a | b", "seconds": 1}
+        self.write("measured/results.json", json.dumps(self.status))
+        self.commit()
+        self.write("libraries/a/versions/1.2.3/source.toml", SOURCE.format("1.2.3", ONES))
+        code, text = self.report_of(self.after(self.plan_of), ("a", "b"))
+        self.assertEqual(code, 0)
+        self.assertIn("| b | uses a | - | builds and runs, 1 s | not built | not built |", text)
+        self.assertIn("| b | macOS | failed there last time: a \\| b |", text)
+        self.assertNotIn("| b | Linux |", text)
+
+    def test_what_a_change_is_to_is_built_whatever_happened_before(self):
+        for system in plan.SYSTEMS:
+            self.status["libraries"]["b"]["1.2.3"][system] = {"result": "fail", "seconds": 1}
+        self.write("measured/results.json", json.dumps(self.status))
+        self.commit()
+        self.write("libraries/b/versions/1.2.3/source.toml", SOURCE.format("1.2.3", ONES))
+        found = self.after(self.plan_of)
+        self.assertEqual(found["entries"]["b"]["systems"], list(plan.SYSTEMS))
+        # Without a result it is not green.
+        self.assertEqual(self.report_of(found)[0], 1)
 
     def test_the_jobs(self):
         rows = json.loads(plan.matrix({"linux": ["a", "b", "c"], "macos": []}, {"linux": 2, "macos": 1}))["include"]
