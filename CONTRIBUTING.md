@@ -247,10 +247,12 @@ An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` an
 | Check | When | What |
 |---|---|---|
 | **Check** | Every push and pull request | The files parse and fit together, folders are named after what is in them, every version is pinned, every library has a description, a licence, categories and an example, and is short or says why not. Every patch says why it is there. Links in notes lead somewhere. Nothing is a symbolic link, no source is on somebody's machine, and no name differs from the expected one in capital letters alone, which only some systems would find |
-| **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS. So do the libraries that depend on it, as many as fit into half an hour on each system. A second table names each that was left out, and why: it would take too long, it failed there last time, or it was never built there. A version that the pull request itself changes is never left out |
+| **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
 | **Update** | A branch with a new release | Both of the above, started by the workflow that made it |
 | **Main** | After the merge | The same builds again. What they found goes into `measured/` |
 | **Corpus** | Started by a maintainer | Any part of the index, or all of it |
+
+A second table in the result of **Build** names each library that uses something that changed and was not built, with the reason: it would take too long, it failed on that system last time, it was never built there, or it is an older version. A version that the pull request itself changes is always built.
 
 All of them build with the `mud` of the commit in [MUD_REF](MUD_REF). A pull request never changes `measured/`, and none waits for it.
 
