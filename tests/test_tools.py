@@ -368,6 +368,26 @@ class New(Tree):
             self.make("https://example.org/a", "2.0")
 
 
+class Modules(unittest.TestCase):
+    ENTRIES = [
+        {"name": "glew", "unresolved_requires": ["lib/pkgconfig/glew.pc requires glu"]},
+        {"name": "grpc", "unresolved_requires": ["lib/pkgconfig/grpc++.pc requires openssl", "lib/pkgconfig/grpc.pc requires openssl"]},
+        {"name": "zlib", "unresolved_requires": []},
+    ]
+
+    def test_a_module_that_is_not_there(self):
+        self.assertEqual(corpus.missing_modules(self.ENTRIES, "grpc"),
+                         ["grpc++.pc, grpc.pc require `openssl`, a pkg-config module that nothing in the build has"])
+        # That of another library is its own row's.
+        self.assertEqual(corpus.missing_modules(self.ENTRIES, "zlib"), [])
+
+    def test_it_is_a_failure(self):
+        text, good = plan.result_cell({"result": "fail", "failed_stage": corpus.PC_STAGE, "seconds": 1,
+                                       "error_line": corpus.missing_modules(self.ENTRIES, "glew")[0]})
+        self.assertFalse(good)
+        self.assertTrue(text.startswith("**builds and runs, but glew.pc requires `glu`"))
+
+
 class Plan(Tree):
     def setUp(self):
         super().setUp()
