@@ -238,7 +238,7 @@ openssl 4.1.1 pc=libcrypto,libssl,openssl include=openssl
 opensubdiv 3.8.0 include=opensubdiv
 openxr 1.1.65 pc=openxr include=openxr
 opus 1.6.1 pc=opus include=opus
-opusfile 0.12 include=opusfile.h
+opusfile 0.12 pc=opusfile include=opusfile.h
 outcome 2.2.15 include=outcome-basic.hpp,outcome-experimental.hpp,outcome.hpp
 ozz-animation 0.17.0 include=ozz
 paho-mqtt-c 1.3.17 include=MQTTAsync.h,MQTTClient.h,MQTTClientPersistence.h,MQTTExportDeclarations.h,MQTTProperties.h,MQTTReasonCodes.h,MQTTSubscribeOpts.h
