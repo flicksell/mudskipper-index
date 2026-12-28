@@ -933,7 +933,9 @@ def findings(planned: dict[str, Any], results: dict[str, dict[str, Any]], check:
         else:
             users = len(cells) - len(own)
             works = cells[own[0]][0] if len(own) == 1 else f"all {len(own)} build and run"
-            found[system] = (True, works + (f", and {users} that use it" if users else ""))
+            left = len(planned.get("left_out", {}).get(system, ()))
+            found[system] = (True, works + (f", and {users} that use it" if users else "")
+                             + (f"; {left} that use it not built" if left else ""))
     return found
 
 

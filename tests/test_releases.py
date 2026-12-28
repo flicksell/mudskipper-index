@@ -241,6 +241,9 @@ class Together(unittest.TestCase):
         found = releases.findings(planned, {"linux": {"qt": good, "qtsvg": good}, "windows": {}, "macos": {"qt": good}}, "success")
         self.assertEqual(found["linux"], (True, "all 2 build and run"))
         self.assertEqual(found["macos"], (None, "qtsvg: no result"))
+        planned["left_out"] = {"linux": ["host"]}
+        found = releases.findings(planned, {"linux": {"qt": good, "qtsvg": good}, "windows": {}, "macos": {}}, "success")
+        self.assertEqual(found["linux"], (True, "all 2 build and run; 1 that use it not built"))
 
 
 def a_release(**changed):
