@@ -30,6 +30,7 @@ class Tree(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
+        self.write("FORMAT", "1\n")
         for name in "abc":
             self.write(f"libraries/{name}/library.toml", COMMON.format(name))
             self.write(f"libraries/{name}/versions/1.2.3/source.toml", SOURCE.format("1.2.3", ZEROS))
@@ -154,7 +155,7 @@ class Check(Tree):
             (good.replace("A library", "A" * 96), "longer than 95"),
             (good.replace('"A library"', '"""\nA library\n"""'), "not one line"),
             (good + "x\n", "libraries/a/library.toml: "),
-            (good + "x = [\n" + "  1,\n" * 40 + "]\n", "49 lines with its newest version, more than 40"),
+            (good + "deps = [\n" + "  'b',\n" * 40 + "]\n", "49 lines with its newest version, more than 40"),
             ("# Long because: it is not\n" + good, "need no"),
             (good + "breaks-at = 4\n", "none of its versions has more than 3"),
             (good + "breaks-at = 1\n", "is what mud takes for these versions without it"),
@@ -164,13 +165,42 @@ class Check(Tree):
             with self.subTest(expect):
                 self.write("libraries/a/library.toml", text)
                 self.refuses(expect)
-        self.write("libraries/a/library.toml", "# Long because: of its files\n" + good + "x = [\n" + "  1,\n" * 40 + "]\n")
+        self.write("libraries/a/library.toml", "# Long because: of its files\n" + good + "deps = [\n" + "  'b',\n" * 40 + "]\n")
         self.assertEqual(check.problems(self.root), [])
         self.write("libraries/a/library.toml", good + "breaks-at = 2\n")
         self.assertEqual(check.problems(self.root), [])
         read = library.load_library(self.root / "libraries/a")
         self.assertEqual(read.breaks_at, 2)
         self.assertNotIn("breaks-at", read.newest.entry)
+
+    def test_a_key_that_mud_does_not_know(self):
+        good, own = COMMON.format("a"), SOURCE.format("1.2.3", ZEROS)
+        for text, key in (
+            ("optoins = {}\n", "optoins"),
+            ("[windows]\nsystems = []\n", "windows.systems"),
+            ("[freebsd]\nsubdir = 'x'\n", "freebsd"),
+            ("[sources]\nfile = []\n", "sources.file"),
+            ("[sources.linux]\ninclude = []\n", "sources.linux.include"),
+            ("[sources.libraries.part]\nlibs = []\n", "sources.libraries.part.libs"),
+            ("[linux.commands]\nstep = []\n", "linux.commands.step"),
+            ("[vendor.x]\ntag = 'v1'\n", "vendor.x.tag"),
+            ("install-first = { port = 'x' }\n", "install-first.port"),
+        ):
+            for file, before in (("library.toml", good), ("versions/1.2.3/source.toml", own)):
+                with self.subTest(key, file=file):
+                    self.write(f"libraries/a/{file}", before + text)
+                    self.refuses(f"libraries/a/{file}: unknown key `{key}`")
+                    self.write(f"libraries/a/{file}", before)
+        # Names of the library's own are no keys.
+        self.write("libraries/a/library.toml", good + "[options]\nANY = 1\n[aliases]\nany = 'a::a'\n[linux.options]\n"
+                   "OTHER = { unset = true }\n[find-variables]\nX = 1\n[sources.libraries.any]\nfiles = []\n")
+        self.assertEqual(check.problems(self.root), [])
+
+    def test_the_number_of_the_format(self):
+        for text in ("2\n", "one\n", "1", ""):
+            with self.subTest(text):
+                self.write("FORMAT", text)
+                self.refuses("FORMAT: must hold 1, the number of the index's format")
 
     def test_what_a_version_says(self):
         good = SOURCE.format("1.2.3", ZEROS)
