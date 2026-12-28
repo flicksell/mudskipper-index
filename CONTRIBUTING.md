@@ -194,6 +194,14 @@ A library says as little as possible:
 - **At most 40 lines** in `library.toml` and the newest `source.toml` together, blank lines and comments not counted. One that needs more begins with a line `# Long because: ` and the reason.
 - **Dependencies come from the index.** A library must not build its own copy of one that is here.
 
+### pkg-config
+
+Many projects look for a library with pkg-config, which reads the `.pc` file that the library installs. Every module that such a file requires has to be there: from the library itself, from a library it is built against, or, on Linux, from the platform (OpenGL, X11, ALSA). A library whose file names another builds and works from CMake, but `pkg_check_modules` does not find it, or the program does not link. The check fails then, as in `glew.pc requires "glu", a pkg-config module that nothing in the build has`. Look for the first of these that is true:
+
+1. **The library uses the module.** It is missing from `deps`, or its own entry installs no `.pc` file, as opusfile's did not.
+2. **The library was built without it**, and names it all the same. An option that says so often takes it out: `ENABLE_WEBP = false` for leptonica.
+3. **The module has another name**, or upstream's file is wrong. That takes [a patch](#patches-and-files).
+
 ## Patches and files
 
 A library is built as it was released. When it does not build so, look for a setting first, then for a newer commit. What is left can be changed in the source, for one version:
@@ -201,7 +209,7 @@ A library is built as it was released. When it does not build so, look for a set
 - **`versions/<version>/patches/`** holds `*.patch` files, applied in the order of their names, as `git diff` writes them.
 - **`versions/<version>/files/`** holds files that are placed over the source at the same paths: a header that the library's own build would have written, a `CMakeLists.txt` for a library that has none.
 
-A patch is accepted when it makes the library build or fixes what is unsafe, is small, and is on its way upstream. One that adds a feature, changes what the library does or silences a warning is not. It begins with why it is there and where it was sent:
+A patch is accepted when it makes the library build, lets pkg-config find it, or fixes what is unsafe, is small, and is on its way upstream. One that adds a feature, changes what the library does or silences a warning is not. It begins with why it is there and where it was sent:
 
 ```diff
 GCC 15 no longer includes <cstdint> through <string>.
@@ -247,7 +255,7 @@ An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` an
 | Check | When | What |
 |---|---|---|
 | **Check** | Every push and pull request | The files parse and fit together, folders are named after what is in them, every version is pinned, every library has a description, a licence, categories and an example, and is short or says why not. Every patch says why it is there. Links in notes lead somewhere. Nothing is a symbolic link, no source is on somebody's machine, and no name differs from the expected one in capital letters alone, which only some systems would find |
-| **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
+| **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS, and [its `.pc` files](#pkg-config) name nothing that is not there. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
 | **Update** | A branch with a new release | Both of the above, started by the workflow that made it |
 | **Main** | After the merge | The same builds again. What they found goes into `measured/` |
 | **Corpus** | Started by a maintainer | Any part of the index, or all of it |

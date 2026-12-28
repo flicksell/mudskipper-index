@@ -263,6 +263,8 @@ def result_cell(record: dict[str, Any] | None) -> tuple[str, bool]:
     if record["result"] == "skipped":
         return f"**not tried: {record.get('reason')}**", False
     line = corpus.escape_md_cell(str(record.get("error_line") or ""), 120)
+    if record.get("failed_stage") == corpus.PC_STAGE:
+        return f"**builds and runs, but {line}**", False
     return f"**`mud {record.get('failed_stage')}` fails**: {line}", False
 
 
