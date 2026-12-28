@@ -17,7 +17,8 @@
     "52179074075": {"date": "2026-12-27T23:06:32Z", "repository": "flicksell/mudskipper-index", "commit": "2f5b53b818be709b1aa517e46ab26cdfbc1e7327", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "macos": {"compiler": "AppleClang 17.0.0", "image": "macos15 20261215.0602.1"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
     "52347053406": {"date": "2026-12-28T17:46:57Z", "repository": "flicksell/mudskipper-index", "commit": "e253d72b9b611334e7bd55d545bd9524e80f26a0", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
     "52381759923": {"date": "2026-12-28T21:46:14Z", "repository": "flicksell/mudskipper-index", "commit": "b2f53aeb242a62a89d8828b023833ca342564ac8", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
-    "52387266424": {"date": "2026-12-28T21:59:58Z", "repository": "flicksell/mudskipper-index", "commit": "35237c8068e4b1a058ccbdd2d592bd3566ebb296", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}}
+    "52387266424": {"date": "2026-12-28T21:59:58Z", "repository": "flicksell/mudskipper-index", "commit": "35237c8068e4b1a058ccbdd2d592bd3566ebb296", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}},
+    "52387311252": {"date": "2026-12-28T22:01:16Z", "repository": "flicksell/mudskipper-index", "commit": "b2e885a2e92f609078ba275daadea5e62b30982e", "mud": "v0.1.0", "linux": {"compiler": "GNU 13.3.0", "image": "Ubuntu 24.04.5 LTS"}, "windows": {"compiler": "MSVC 19.52.37032.0", "image": "win25-vs2026 20261213.340.1"}}
   },
   "libraries": {
     "abseil": {
@@ -277,6 +278,12 @@
         "linux": {"result": "pass", "run": "52150500888", "of": "814bd325ccd6", "seconds": 4.4, "targets": ["CLI11::CLI11"], "disk_gib": [0.0, 0.0], "not_found": ["Doxygen"]},
         "macos": {"result": "pass", "run": "52159301696", "of": "814bd325ccd6", "seconds": 7.3, "targets": ["CLI11::CLI11"], "disk_gib": [0.0, 0.0], "not_found": ["Doxygen"]},
         "windows": {"result": "pass", "run": "52150518388", "of": "814bd325ccd6", "seconds": 11.5, "targets": ["CLI11::CLI11"], "disk_gib": [0.0, 0.0], "not_found": ["Doxygen"]}
+      }
+    },
+    "clipper2": {
+      "2.0.1": {
+        "linux": {"result": "pass", "run": "52387311252", "of": "4c967b970dba", "seconds": 9.3, "targets": ["Clipper2::Clipper2"], "disk_gib": [0.3, 0.2]},
+        "windows": {"result": "pass", "run": "52387311252", "of": "4c967b970dba", "seconds": 33.9, "targets": ["Clipper2::Clipper2"], "disk_gib": [0.2, 0.2]}
       }
     },
     "concurrentqueue": {
@@ -1553,9 +1560,9 @@
     },
     "nng": {
       "1.12.5": {
-        "linux": {"result": "pass", "run": "52150500888", "of": "4fd864ff1126", "seconds": 6.4, "targets": ["nng::nng"], "disk_gib": [0.0, 0.0]},
+        "linux": {"result": "pass", "run": "52387311252", "of": "05145684be40", "seconds": 6.2, "targets": ["nng::nng"], "disk_gib": [0.0, 0.0]},
         "macos": {"result": "pass", "run": "52159301696", "of": "4fd864ff1126", "seconds": 14.5, "targets": ["nng::nng"], "disk_gib": [0.0, 0.0]},
-        "windows": {"result": "pass", "run": "52150518388", "of": "4fd864ff1126", "seconds": 16.6, "targets": ["nng::nng"], "disk_gib": [0.0, 0.0]}
+        "windows": {"result": "pass", "run": "52387311252", "of": "05145684be40", "seconds": 16.2, "targets": ["nng::nng"], "disk_gib": [0.0, 0.0]}
       }
     },
     "nuklear": {

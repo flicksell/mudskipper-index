@@ -38,6 +38,7 @@ chipmunk2d 7.0.3 include=chipmunk
 cjson 1.7.19 pc=libcjson include=cjson
 clay 0.14 include=clay.h
 cli11 2.7.2 pc=CLI11 include=CLI
+clipper2 2.0.1 pc=Clipper2,Clipper2Z include=clipper2
 clipper2 2.2.0.1 pc=Clipper2,Clipper2Z include=clipper2
 concurrentqueue 1.0.5 include=concurrentqueue
 cpp-httplib 0.72.0 include=httplib.h
