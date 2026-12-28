@@ -91,6 +91,10 @@ NOTHING_SAID = "no repository with a tag for the version here is known, and the 
 # As much as is read of the page that lists a folder.
 LISTING = 1 << 23
 
+# What merging a breaking release does.
+BREAKING = ("`mud update` stops before one and says that it is there, so merging it moves no project by itself, "
+            "but for those that use mud 0.1.0, which does not stop.")
+
 BUILD, BUILD_END = "<!-- build -->", "<!-- /build -->"
 UNWATCHED, UNWATCHED_END = "<!-- not watched -->", "<!-- /not watched -->"
 
@@ -642,7 +646,8 @@ def find(args: argparse.Namespace) -> int:
     count = sum(map(len, groups.values()))
     print(f"{count} libraries, {count - len(unwatched)} of them watched.\n\n## New: {len(chosen)}\n")
     for release in chosen:
-        print(f"- [{release.name} {release.version}]({release.link}), {release.date[:10]}, after {release.before}")
+        breaking = "" if index[release.name].fits(release.version, release.before) else ", breaking"
+        print(f"- [{release.name} {release.version}]({release.link}), {release.date[:10]}, after {release.before}{breaking}")
     for head, rows in (("Left for now", waiting), ("Not watched", unwatched)):
         print(f"\n## {head}: {len(rows)}\n")
         for name, why in rows:
@@ -700,6 +705,11 @@ def table(build: Build) -> str:
     return f"| {' | '.join(labels)} |\n|{'---|' * len(labels)}\n| {' | '.join(build.cells())} |"
 
 
+def is_breaking(one: Waiting, index: dict[str, library.Library]) -> bool:
+    """Whether code written for the newest version here may not work with the one that waits."""
+    return not index[one.name].fits(one.version, index[one.name].newest.version)
+
+
 def description(one: Waiting, index: dict[str, library.Library], build: Build) -> str:
     """The text of a pull request."""
     before, folder = index[one.name].newest, f"libraries/{index[one.name].folder.name}"
@@ -712,6 +722,8 @@ def description(one: Waiting, index: dict[str, library.Library], build: Build) -
                 f"nothing else: {', '.join(members)}.")
     parts = [f"[{one.title}]({link}) was released on {date}. The newest version here is {before.version}."
              + (f" [What changed since {since}]({compare})." if compare else ""), adds]
+    if is_breaking(one, index):
+        parts.append(f"**It is a breaking release**: code written for {before.version} may not work with it. {BREAKING}")
     for name in members:
         last = index[name].newest
         own = [f"`{key}`" for key in library.read_toml(last.folder / "source.toml") if key not in (*library.OF_VERSION, "git")]
@@ -740,12 +752,12 @@ def overview(repo: str, waiting: list[Waiting], builds: dict[str, Build], prs: d
     """The text of the issue."""
     parts = [f"Releases that the index does not have yet, each on a branch that adds its `source.toml`. "
              f"[How this works]({GUIDE}). A workflow writes this text over whenever something changes."]
-    for state, head in (("works", "Ready to merge"), ("fails", "Settings need a change"),
+    for state, head in (("works", "Ready to merge"), ("breaking", "Breaking releases"), ("fails", "Settings need a change"),
                         ("unfinished", "No result on every system"), ("builds", "Not built yet")):
         rows = []
         for one in sorted(waiting, key=lambda one: one.name):
             build = builds[one.branch]
-            if build.state != state:
+            if ("breaking" if is_breaking(one, index) else build.state) != state:
                 continue
             link = said(one, "Released on").partition(" ")[2]
             if one.branch in prs:
@@ -757,11 +769,14 @@ def overview(repo: str, waiting: list[Waiting], builds: dict[str, Build], prs: d
             title = f"[{one.title}]({link})" if link else one.title
             if more := len(library.together(index, one.name)) - 1:
                 title += f", with the {more} released with it"
+            title += ", breaking" if state == "breaking" else ""
             rows.append(f"| {title} | {index[one.name].newest.version} | {' | '.join(build.cells())} | "
                         f"{f'[Build]({build.run})' if build.run else ''} | {pull} |")
         if rows:
             labels = " | ".join(what["label"] for what in plan.SYSTEMS.values())
-            parts.append("\n".join([f"## {head}: {len(rows)}", "", f"| Version | Newest here | {labels} | | |",
+            about = [f"Code written for the newest version here may not work with these. {BREAKING}", ""]
+            parts.append("\n".join([f"## {head}: {len(rows)}", "", *(about if state == "breaking" else []),
+                                    f"| Version | Newest here | {labels} | | |",
                                     "|---|---|" + "---|" * (len(plan.SYSTEMS) + 2), *rows]))
     if not waiting:
         parts.append("Nothing waits.")
