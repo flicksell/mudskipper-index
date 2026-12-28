@@ -416,6 +416,7 @@ class Plan(Tree):
         del b["linux"]
         self.assertEqual(measured().dependents({"a"}), ([], {"b": plan.NEVER}))
         self.write("libraries/b/versions/1.0/source.toml", SOURCE.format("1.0", ONES) + 'deps = ["a"]\n')
+        self.write("libraries/b/versions/0.9/source.toml", SOURCE.format("0.9", ONES) + 'deps = ["a"]\nwithdrawn = "x"\n')
         self.assertEqual(measured().dependents({"a"})[1], {"b": plan.NEVER, "b@1.0": plan.OLDER})
 
     def report_of(self, planned, results=()):

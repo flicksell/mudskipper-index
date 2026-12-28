@@ -116,6 +116,7 @@ class Measured:
 
     def __init__(self, status: dict[str, Any], packages: dict[str, library.Version], system: str) -> None:
         self.entries = {n: v.entry for n, v in packages.items() if system in v.entry.get("systems", SYSTEMS)}
+        self.withdrawn = {n for n, v in packages.items() if v.withdrawn}
         everywhere = {n: status["libraries"].get(e["name"], {}).get(e["version"], {}) for n, e in self.entries.items()}
         self.of = {n: measured[system] for n, measured in everywhere.items() if system in measured}
         # A build that failed, or that never was, does not say what it needs: those on other systems do.
@@ -145,7 +146,7 @@ class Measured:
         worked when last measured, quickest first, as many as fit into DEPENDENTS_SECONDS; and the
         others, each with the reason."""
         built = set().union(*(self.with_deps(n) for n in names))
-        users = [n for n in self.entries if n not in names and self.deps(n) & names]
+        users = [n for n in self.entries if n not in names | self.withdrawn and self.deps(n) & names]
         chosen, left_out, spent = [], {}, 0.0
         for name in sorted(users, key=lambda n: (sum(map(self.seconds, self.with_deps(n))), n)):
             if "@" in name:
