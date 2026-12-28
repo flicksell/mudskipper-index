@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -143,6 +144,16 @@ class Check(Tree):
 
     def test_an_index_with_nothing_wrong(self):
         self.assertEqual(check.problems(self.root), [])
+
+    def test_libraries_that_are_released_together(self):
+        for name, version in (("qt", "6.1"), ("qtsvg", "6.1"), ("other", "1.0")):
+            address = f"https://github.com/{'qt' if name != 'other' else 'o'}/{name}"
+            self.write(f"libraries/{name}/library.toml", re.sub(r'git = ".*"', f'git = "{address}"', COMMON.format(name)))
+            self.write(f"libraries/{name}/versions/{version}/source.toml", SOURCE.format(version, ONES))
+            self.write(f"libraries/{name}/example/main.cpp", "int main() {}\n")
+        self.assertEqual(check.apart(self.root), [])
+        self.write("libraries/qtsvg/versions/6.2/source.toml", SOURCE.format("6.2", ONES))
+        self.refuses("libraries/qt: its newest version is 6.1, but qtsvg at 6.2: they are released together")
 
     def test_what_a_library_says(self):
         good = COMMON.format("a")

@@ -137,7 +137,9 @@ To take one, make a branch from the one in the list, change what the build says 
 - **Not a pre-release**, by its tag or because the library's release page says so.
 - **Higher than the newest version here**, by the order `mud` has for versions.
 - **From the line the index is on**, the versions with the same first number, unless it is the library's latest release.
-- **For an archive**, the same address with the new version in it. The release waits until the archive is there.
+- **For an archive**, the same address with the new version in it. The release waits until the archive is there. When no repository is known whose tags hold the version, the server is asked which files lie beside the archive: next to `readline-8.3.tar.gz` that is `readline-8.4.tar.gz`.
+- **For a tag that is a date**, what the index makes of it: `jan2027` is 2027.1.
+- **For libraries that are released together**, a version that each of them has. The modules of Qt fit together at one version only, so one branch, `update/qt-<version>`, adds it to all of them, and the check refuses a change that moves some of them alone.
 
 One version of a library waits at a time. A newer release takes the place of the one before, whose branch is deleted, unless somebody has pushed to it. A branch that is merged is deleted too. A run takes on at most five releases, those that have been out the longest first.
 
@@ -151,10 +153,11 @@ One version of a library waits at a time. A newer release takes the place of the
 
 ### What is not watched
 
-Each run ends with a list of the libraries it cannot watch, and why:
+The issue ends with a list of the libraries that the workflow cannot watch, and why. Their new versions are added [by hand](#add-a-version):
 
-- **A library without releases**, whose version is the date of a commit. Its new versions are added [by hand](#add-a-version).
-- **An archive from a server that is not GitHub**, when nothing says where the library is developed. `repositories` in its `library.toml` with the address of its git repository is enough, when the tags there hold the version.
+- **A library without releases**, whose version is the date of a commit.
+- **A commit without a tag.** Nothing says then how upstream writes the tag of the next release.
+- **An archive from a server that is not GitHub** and does not list its files, when nothing says where the library is developed. `repositories` in its `library.toml` with the address of its git repository is enough, when the tags there hold the version.
 
 ## Names
 
