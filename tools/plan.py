@@ -3,14 +3,15 @@
 
   plan.py change --base <commit> --out <plan.json>
       What the change from <commit> to HEAD builds: every version whose settings, source or example
-      it changes, and the libraries that depend on one of those, as far as DEPENDENTS_SECONDS goes.
-      Checks the pin of each changed version. Prints the matrix of the jobs, nothing when there is
-      nothing to build.
+      it changes, whatever came of it last time, and the libraries that depend on one of those, as
+      far as DEPENDENTS_SECONDS goes and but for those that failed last time. Checks the pin of each
+      changed version. Prints the matrix of the jobs, nothing when there is nothing to build.
   plan.py corpus --libraries <names or all> --systems <names> --shards <n>
       The matrix for a selection of the index.
   plan.py report --plan <plan.json> --results <folder>
-      One table of every version of the plan, from the results.json files under the folder. Exits 1
-      when a pin, an example or a build failed, or a version was removed.
+      One table of every version of the plan, from the results.json files under the folder, and one of
+      what the change touches and was not built, with the reason. Exits 1 when a pin, an example or a
+      build failed, or a version was removed.
 
 A library is named as `mud add` takes it: `fmt` for its newest version, `fmt@11.2.0` for another.
 Which depend on which, and how long each takes, is what measured/results.json holds.
@@ -50,9 +51,13 @@ SAMPLE = ("fmt", "stb")
 BUILDERS = ("MUD_REF", "tools/corpus.py", "tools/library.py", "tools/plan.py", ".github/workflows/build.yml",
             ".github/workflows/libraries.yml", ".github/actions/")
 
-# How long the entries that only depend on a changed one may take on each system, together. Those
-# left out are named in the report.
+# How long the entries that only depend on a changed one may take on each system, together. The report
+# names those left out.
 DEPENDENTS_SECONDS = 1800
+# Why one that depends on a changed one is left out, beside a failure last time.
+OLDER = "an older version: only the newest is built with a library that it uses"
+NEVER = "never built there, so that a failure would say nothing of this change"
+LONG = "to keep this short"
 # A job for about this much work, and at most this many on one system.
 JOB_SECONDS, MOST_JOBS = 5400, 4
 # A change to more versions than this is one to the index as a whole: the Corpus workflow builds what
@@ -111,11 +116,18 @@ class Measured:
 
     def __init__(self, status: dict[str, Any], packages: dict[str, library.Version], system: str) -> None:
         self.entries = {n: v.entry for n, v in packages.items() if system in v.entry.get("systems", SYSTEMS)}
-        self.of = {n: measured[system] for n, e in self.entries.items()
-                   if system in (measured := status["libraries"].get(e["name"], {}).get(e["version"], {}))}
+        self.withdrawn = {n for n, v in packages.items() if v.withdrawn}
+        everywhere = {n: status["libraries"].get(e["name"], {}).get(e["version"], {}) for n, e in self.entries.items()}
+        self.of = {n: measured[system] for n, measured in everywhere.items() if system in measured}
+        # A build that failed, or that never was, does not say what it needs: those on other systems do.
+        self.needs = {n: set().union(*(one.get("deps", []) for one in (
+            [self.of[n]] if self.works(n) else measured.values()))) for n, measured in everywhere.items()}
+
+    def works(self, name: str) -> bool:
+        return self.of.get(name, {}).get("result") == "pass"
 
     def deps(self, name: str) -> set[str]:
-        return set(self.of.get(name, {}).get("deps", [])) | named_deps(self.entries.get(name, {}))
+        return self.needs.get(name, set()) | named_deps(self.entries.get(name, {}))
 
     def seconds(self, name: str) -> float:
         return self.of.get(name, {}).get("seconds", corpus.DEFAULT_SECONDS)
@@ -129,23 +141,30 @@ class Measured:
                 left += self.deps(one)
         return whole
 
-    def dependents(self, names: set[str]) -> tuple[list[str], list[str]]:
-        """The libraries whose newest version depends on one of `names` and worked when last measured:
-        those that fit into DEPENDENTS_SECONDS, quickest first, and the others."""
+    def dependents(self, names: set[str]) -> tuple[list[str], dict[str, str]]:
+        """The libraries that depend on one of `names`: those to build, which are the newest versions that
+        worked when last measured, quickest first, as many as fit into DEPENDENTS_SECONDS; and the
+        others, each with the reason."""
         built = set().union(*(self.with_deps(n) for n in names))
-        users = [n for n in self.entries if n not in names and "@" not in n and self.deps(n) & names
-                 and self.of.get(n, {}).get("result") == "pass"]
-        chosen, left_out, spent = [], [], 0.0
+        users = [n for n in self.entries if n not in names | self.withdrawn and self.deps(n) & names]
+        chosen, left_out, spent = [], {}, 0.0
         for name in sorted(users, key=lambda n: (sum(map(self.seconds, self.with_deps(n))), n)):
+            if "@" in name:
+                left_out[name] = OLDER
+                continue
+            if not self.works(name):
+                last = self.of.get(name)
+                left_out[name] = f"failed there last time: {last.get('reason', 'no reason given')}" if last else NEVER
+                continue
             new = self.with_deps(name) - built
             cost = sum(map(self.seconds, new))
             if spent + cost > DEPENDENTS_SECONDS:
-                left_out.append(name)
+                left_out[name] = LONG
                 continue
             spent += cost
             built |= new
             chosen.append(name)
-        return sorted(chosen), sorted(left_out)
+        return sorted(chosen), dict(sorted(left_out.items()))
 
 
 # ------------------------------------------------------------ pins
@@ -205,7 +224,7 @@ def plan_change(args: argparse.Namespace) -> int:
     labels = {f"{v.entry['name']}@{v.version}": label for label, v in packages.items()}
     names = {labels[name] for name in numbered}
     status = json.loads((ROOT / "measured" / "results.json").read_text(encoding="utf-8"))
-    whole = len(names) > MOST_CHANGED
+    whole = sorted(names) if len(names) > MOST_CHANGED else []
     if whole:
         names, builders = set(), True
     sample = {n for n in SAMPLE if n in packages} if builders and not names else set()
@@ -224,7 +243,7 @@ def plan_change(args: argparse.Namespace) -> int:
     wanted, shards, left_out = {}, {}, {}
     for system in SYSTEMS:
         measured = Measured(status, packages, system)
-        chosen, left_out[system] = measured.dependents(names | gone) if names | gone else ([], [])
+        chosen, left_out[system] = measured.dependents(names | gone) if names | gone else ([], {})
         wanted[system] = sorted(buildable | set(chosen) | sample)
         total = sum(map(measured.seconds, set().union(*(measured.with_deps(n) for n in wanted[system]))))
         shards[system] = min(MOST_JOBS, 1 + int(total // JOB_SECONDS))
@@ -232,7 +251,7 @@ def plan_change(args: argparse.Namespace) -> int:
             used = sorted(measured.deps(name) & (names | gone))
             row = rows.setdefault(name, {"why": f"uses {', '.join(used)}" if used else "sample", "systems": []})
             row["systems"].append(system)
-    planned = {"entries": rows, "removed": sorted(removed), "whole": len(numbered) if whole else 0,
+    planned = {"entries": rows, "removed": sorted(removed), "whole": whole,
                "left_out": {s: found for s, found in left_out.items() if found}}
     Path(args.out).write_text(json.dumps(planned, indent=2) + "\n", encoding="utf-8")
     print(matrix(wanted, shards))
@@ -263,6 +282,8 @@ def result_cell(record: dict[str, Any] | None) -> tuple[str, bool]:
     if record["result"] == "skipped":
         return f"**not tried: {record.get('reason')}**", False
     line = corpus.escape_md_cell(str(record.get("error_line") or ""), 120)
+    if record.get("failed_stage") == corpus.PC_STAGE:
+        return f"**builds and runs, but {line}**", False
     return f"**`mud {record.get('failed_stage')}` fails**: {line}", False
 
 
@@ -274,6 +295,19 @@ def read_results(folder: Path) -> dict[str, dict[str, Any]]:
         for record in json.loads(path.read_text(encoding="utf-8"))["libraries"]:
             results[system][record["name"]] = record
     return results
+
+
+def not_built(left_out: dict[str, dict[str, str]]) -> list[str]:
+    """The libraries that depend on what changed and were left out, those with one reason in a row."""
+    rows: dict[tuple[str, str], list[str]] = {}
+    for system, names in left_out.items():
+        for name, why in names.items():
+            rows.setdefault((SYSTEMS[system]["label"], why), []).append(name)
+    if not rows:
+        return []
+    return ["", "**Not built**, though each uses something that changed. The Corpus workflow builds them.", "",
+            "| Library | System | Why it was left out |", "|---|---|---|",
+            *(f"| {', '.join(names)} | {label} | {corpus.escape_md_cell(why, 200)} |" for (label, why), names in rows.items())]
 
 
 def report(args: argparse.Namespace) -> int:
@@ -292,7 +326,7 @@ def report(args: argparse.Namespace) -> int:
         cells = []
         for system in SYSTEMS:
             if system not in row["systems"]:
-                cells.append("-")
+                cells.append("not built" if name in planned["left_out"].get(system, {}) else "-")
             elif row.get("example") is False:
                 cells.append("**no example**")
                 ok = False
@@ -304,15 +338,13 @@ def report(args: argparse.Namespace) -> int:
     if not planned["entries"]:
         lines = ["This change builds no library."]
     if planned["whole"]:
-        lines += ["", f"This changes {planned['whole']} versions, too many to build here: a sample is. The Corpus workflow "
-                  "builds the others."]
+        lines += ["", f"**Not built**: this changes {len(planned['whole'])} versions, too many to build here. A sample is, "
+                  f"and the Corpus workflow builds the others: {', '.join(planned['whole'])}."]
     if planned["removed"]:
         ok = False
         lines += ["", f"**Removed**: {', '.join(planned['removed'])}. A project may have pinned it: a version that should "
                   "not be used any more stays, with `withdrawn = \"<why>\"` in its source.toml."]
-    for system, names in planned["left_out"].items():
-        lines += ["", f"Not built on {SYSTEMS[system]['label']}, to keep this short: {', '.join(names)}. They use "
-                  "something that changed too; the Corpus workflow builds them."]
+    lines += not_built(planned["left_out"])
     print("\n".join(lines))
     return 0 if ok else 1
 
