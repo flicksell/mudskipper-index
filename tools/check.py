@@ -9,8 +9,10 @@ the folder is named after the library's name and each version's after its versio
 description, the licence and the categories are there, that the source is pinned, that `breaks-at` is
 a number the versions have and not what goes without saying, that library.toml with its newest version
 says at most MAX_LINES lines or why it needs more, that there is an example, that a patch says why it
-is there, and that the links of its notes lead somewhere. Also what `mud` refuses in an index that it fetches: a symbolic link, a source that is on the machine, a patch that
-makes a link, and files of more than LARGEST bytes. Prints every problem; exits 1 when there is one.
+is there, and that the links of its notes lead somewhere. That libraries which are released together,
+as the modules of Qt are, are at one version. Also what `mud` refuses in an index that it fetches: a
+symbolic link, a source that is on the machine, a patch that makes a link, and files of more than
+LARGEST bytes. Prints every problem; exits 1 when there is one.
 
 `mud` itself checks every other rule when the build of a pull request loads the index.
 """
@@ -328,6 +330,21 @@ def problems(root: Path) -> list[str]:
         folders.setdefault(name, folder.name)
     if not folders:
         found.append("libraries: holds no library")
+    return found + apart(root)
+
+
+def apart(root: Path) -> list[str]:
+    """The libraries that are released together and are not at one version."""
+    try:
+        index = library.load_index(root)
+    except library.BadIndex:  # said already
+        return []
+    found = []
+    for head in library.TOGETHER.keys() & index.keys():
+        newest = index[head].newest.version
+        if others := [f"{n} at {index[n].newest.version}" for n in library.together(index, head) if index[n].newest.version != newest]:
+            found.append(f"libraries/{index[head].folder.name}: its newest version is {newest}, but {', '.join(others)}: "
+                         "they are released together, so a new version is one for all of them")
     return found
 
 

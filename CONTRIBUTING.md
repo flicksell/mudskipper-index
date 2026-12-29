@@ -137,7 +137,9 @@ To take one, make a branch from the one in the list, change what the build says 
 - **Not a pre-release**, by its tag or because the library's release page says so.
 - **Higher than the newest version here**, by the order `mud` has for versions.
 - **From the line the index is on**, the versions with the same first number, unless it is the library's latest release.
-- **For an archive**, the same address with the new version in it. The release waits until the archive is there.
+- **For an archive**, the same address with the new version in it. The release waits until the archive is there. When no repository is known whose tags hold the version, the server is asked which files lie beside the archive: next to `readline-8.3.tar.gz` that is `readline-8.4.tar.gz`.
+- **For a tag that is a date**, what the index makes of it: `jan2027` is 2027.1.
+- **For libraries that are released together**, a version that each of them has. The modules of Qt fit together at one version only, so one branch, `update/qt-<version>`, adds it to all of them, and the check refuses a change that moves some of them alone.
 
 One version of a library waits at a time. A newer release takes the place of the one before, whose branch is deleted, unless somebody has pushed to it. A branch that is merged is deleted too. A run takes on at most five releases, those that have been out the longest first.
 
@@ -151,10 +153,11 @@ One version of a library waits at a time. A newer release takes the place of the
 
 ### What is not watched
 
-Each run ends with a list of the libraries it cannot watch, and why:
+The issue ends with a list of the libraries that the workflow cannot watch, and why. Their new versions are added [by hand](#add-a-version):
 
-- **A library without releases**, whose version is the date of a commit. Its new versions are added [by hand](#add-a-version).
-- **An archive from a server that is not GitHub**, when nothing says where the library is developed. `repositories` in its `library.toml` with the address of its git repository is enough, when the tags there hold the version.
+- **A library without releases**, whose version is the date of a commit.
+- **A commit without a tag.** Nothing says then how upstream writes the tag of the next release.
+- **An archive from a server that is not GitHub** and does not list its files, when nothing says where the library is developed. `repositories` in its `library.toml` with the address of its git repository is enough, when the tags there hold the version.
 
 ## Names
 
@@ -202,6 +205,14 @@ A library says as little as possible:
 - **At most 40 lines** in `library.toml` and the newest `source.toml` together, blank lines and comments not counted. One that needs more begins with a line `# Long because: ` and the reason.
 - **Dependencies come from the index.** A library must not build its own copy of one that is here.
 
+### pkg-config
+
+Many projects look for a library with pkg-config, which reads the `.pc` file that the library installs. Every module that such a file requires has to be there: from the library itself, from a library it is built against, or, on Linux, from the platform (OpenGL, X11, ALSA). A library whose file names another builds and works from CMake, but `pkg_check_modules` does not find it, or the program does not link. The check fails then, as in `glew.pc requires "glu", a pkg-config module that nothing in the build has`. Look for the first of these that is true:
+
+1. **The library uses the module.** It is missing from `deps`, or its own entry installs no `.pc` file, as opusfile's did not.
+2. **The library was built without it**, and names it all the same. An option that says so often takes it out: `ENABLE_WEBP = false` for leptonica.
+3. **The module has another name**, or upstream's file is wrong. That takes [a patch](#patches-and-files).
+
 ## Patches and files
 
 A library is built as it was released. When it does not build so, look for a setting first, then for a newer commit. What is left can be changed in the source, for one version:
@@ -209,7 +220,7 @@ A library is built as it was released. When it does not build so, look for a set
 - **`versions/<version>/patches/`** holds `*.patch` files, applied in the order of their names, as `git diff` writes them.
 - **`versions/<version>/files/`** holds files that are placed over the source at the same paths: a header that the library's own build would have written, a `CMakeLists.txt` for a library that has none.
 
-A patch is accepted when it makes the library build or fixes what is unsafe, is small, and is on its way upstream. One that adds a feature, changes what the library does or silences a warning is not. It begins with why it is there and where it was sent:
+A patch is accepted when it makes the library build, lets pkg-config find it, or fixes what is unsafe, is small, and is on its way upstream. One that adds a feature, changes what the library does or silences a warning is not. It begins with why it is there and where it was sent:
 
 ```diff
 GCC 15 no longer includes <cstdint> through <string>.
@@ -255,10 +266,12 @@ An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` an
 | Check | When | What |
 |---|---|---|
 | **Check** | Every push and pull request | The files parse and fit together, folders are named after what is in them, every version is pinned, every library has a description, a licence, categories and an example, and is short or says why not. Every patch says why it is there. Links in notes lead somewhere. Nothing is a symbolic link, no source is on somebody's machine, and no name differs from the expected one in capital letters alone, which only some systems would find |
-| **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
+| **Build** | A pull request that changes a library | The tag points at the commit, or the archive has the SHA-256. Each version that changed builds and its example runs on Linux, Windows and macOS, and [its `.pc` files](#pkg-config) name nothing that is not there. So do the libraries that depend on it, as many as fit into half an hour on each system; the result names the others |
 | **Update** | A branch with a new release | Both of the above, started by the workflow that made it |
 | **Main** | After the merge | The same builds again. What they found goes into `measured/` |
 | **Corpus** | Started by a maintainer | Any part of the index, or all of it |
+
+A second table in the result of **Build** names each library that uses something that changed and was not built, with the reason: it would take too long, it failed on that system last time, it was never built there, or it is an older version. A version that the pull request itself changes is always built.
 
 All of them build with the `mud` of the commit in [MUD_REF](MUD_REF). A pull request never changes `measured/`, and none waits for it.
 
