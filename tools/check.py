@@ -3,7 +3,8 @@
 
   python3 tools/check.py
 
-For each folder of libraries/: that library.toml and each source.toml parse and fit together, that
+That FORMAT holds the number of the format. For each folder of libraries/: that library.toml and each
+source.toml parse, hold no key that mud does not know and fit together, that
 the folder is named after the library's name and each version's after its version, that the
 description, the licence and the categories are there, that the source is pinned, that `breaks-at` is
 a number the versions have and not what goes without saying, that library.toml with its newest version
@@ -39,6 +40,26 @@ CATEGORIES = [
     "Images", "Logging", "Math", "Networking", "Scripting", "Serialization", "Testing", "Text and formats",
     "User interface", "Utilities", "Web",
 ]
+# The keys mud knows (docs/contracts/index.md in its repository), by table: `*` is any name, and in a
+# table that is not here every name is one. mud passes over any other in an index that it fetched, so
+# nobody but this check would say that one is misspelt.
+SOURCES_PART = {"files", "defines", "links"}
+KEYS = {
+    "": {"name", "title", *library.OF_VERSION, *library.ABOUT, library.BREAKS_AT, "git", "repositories", "systems", "find",
+         *library.SYSTEMS},
+    "install-first": {"apt", "dnf", "pacman", "brew", "winget", "pip"},
+    "vendor.*": {"git", "rev", "url", "sha256"},
+    "sources": SOURCES_PART | {"include", "headers", "deps", "libraries", *library.SYSTEMS},
+    "sources.libraries.*": SOURCES_PART | {"include", "headers"},
+    "commands": {"tools", "deps", "args", "configure", "build", "install"},
+    **{f"sources.{system}": SOURCES_PART for system in library.SYSTEMS},
+}
+# These may stand at the top and in a system's table.
+SETTINGS = {"module-only", "components", "options", "targets", "subdir", "aliases", "find-variables", "vendor", "build",
+            "deps", "sources", "commands", "submodules", "trim"}
+# The number of the index's format ("How the format grows" in the same document).
+FORMAT = 1
+
 # What a library's folder holds, and a version's.
 OF_LIBRARY = {"library.toml", "notes.md", "example", "versions"}
 OF_VERSION = {"source.toml", "notes.md", "example", "patches", "files"}
@@ -105,6 +126,26 @@ def source_problems(entry: dict[str, Any]) -> list[str]:
     if "url" in entry and not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256", ""))):
         return ["`sha256` is not 64 hexadecimal characters"]
     return local_sources(entry)
+
+
+def unknown_keys(table: dict[str, Any], path: tuple[str, ...] = (), system: str = "") -> list[str]:
+    """The keys of a library.toml or a source.toml that mud does not know."""
+    known = KEYS.get(".".join(path)) or KEYS.get(".".join((*path[:-1], "*")))
+    if not path:
+        known = SETTINGS if system else KEYS[""] | SETTINGS
+    found = []
+    for key, value in table.items():
+        if known is not None and key not in known:
+            found.append(f"unknown key `{'.'.join(part for part in (system, *path, key) if part)}`")
+        elif isinstance(value, dict) and value != library.UNSET:
+            of_system = not path and not system and key in library.SYSTEMS
+            found += unknown_keys(value, () if of_system else (*path, key), key if of_system else system)
+    return found
+
+
+def format_problems(root: Path) -> list[str]:
+    text = (root / "FORMAT").read_text(encoding="utf-8") if (root / "FORMAT").is_file() else ""
+    return [] if text == f"{FORMAT}\n" else [f"FORMAT: must hold {FORMAT}, the number of the index's format, and a line end"]
 
 
 def boundary_problems(one: library.Library) -> list[str]:
@@ -235,6 +276,8 @@ def library_problems(folder: Path, root: Path) -> tuple[str, list[str]]:
     except library.BadIndex as error:
         return "", [*found, str(error).removeprefix(f"{folder}/")]
     say = found.append
+    for file in (folder / "library.toml", *(version.folder / "source.toml" for version in read.versions)):
+        found += [f"{file.relative_to(folder).as_posix()}: {problem}" for problem in unknown_keys(library.read_toml(file))]
     if not NAME.fullmatch(read.name):
         say("library.toml: `name` is not lower-case letters, digits and `_ . + -`")
     if folder.name != read.name:
@@ -270,7 +313,7 @@ def library_problems(folder: Path, root: Path) -> tuple[str, list[str]]:
 def problems(root: Path) -> list[str]:
     if links := symbolic_links(root):
         return links  # nothing is read through one
-    found, folders = [], {}
+    found, folders = format_problems(root), {}
     if (size := size_read(root)) > LARGEST:
         found.append(f"libraries: what mud reads of the index is {size} bytes, more than {LARGEST}")
     for folder in sorted((root / "libraries").iterdir()):
