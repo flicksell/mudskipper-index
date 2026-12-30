@@ -6,6 +6,10 @@
       it changes, whatever came of it last time, and the libraries that depend on one of those, as
       far as DEPENDENTS_SECONDS goes and but for those that failed last time. Checks the pin of each
       changed version. Prints the matrix of the jobs, nothing when there is nothing to build.
+  plan.py old --plan <plan.json>
+      The matrix of what the change builds on old systems, as tools/old_systems.py does: the programs that
+      builds run and the libraries whose recipes run one, of those the change is to. Nothing when it is to
+      none.
   plan.py corpus --libraries <names or all> --systems <names> --shards <n>
       The matrix for a selection of the index.
   plan.py report --plan <plan.json> --results <folder>
@@ -35,6 +39,7 @@ from typing import Any
 
 import corpus
 import library
+from old_systems import recipe_tools
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -48,8 +53,17 @@ SYSTEMS = {
 # Built when a change is to what builds the libraries and not to a library: one with a CMake build
 # and one without.
 SAMPLE = ("fmt", "stb")
-BUILDERS = ("MUD_REF", "tools/corpus.py", "tools/library.py", "tools/plan.py", ".github/workflows/build.yml",
+BUILDERS = ("MUD_REF", "tools/corpus.py", "tools/library.py", "tools/plan.py", "tools/old_systems.py", "tools/muds.sh",
+            ".github/workflows/build.yml",
             ".github/workflows/libraries.yml", ".github/actions/")
+
+# The oldest systems of each kind that mud's documents name, as its tests/distributions calls them:
+# Rocky Linux 9, Debian 12, Ubuntu 20.04 and Amazon Linux 2, whose Python is the oldest of all.
+OLD_SYSTEMS = ("rocky", "debian-old", "ubuntu-2004", "amazon-2")
+# Its compiler is older than those mud supports: enough for a program that a recipe runs, no more.
+OLD_COMPILER = "amazon-2"
+# Programs that a project's own build runs. Those that recipes run are in the `tools` of these.
+PROGRAMS = ("dxc", "shaderc", "spirv-tools")
 
 # How long the entries that only depend on a changed one may take on each system, together. The report
 # names those left out.
@@ -167,6 +181,23 @@ class Measured:
         return sorted(chosen), dict(sorted(left_out.items()))
 
 
+def on_old_systems(names: set[str], builders: bool, packages: dict[str, library.Version], measured: Measured) -> dict[str, list[str]]:
+    """What of a change is built on each old system: a program with the quickest library that needs it, and a
+    library that needs one. A change to what builds them is to every program that a recipe runs."""
+    here = {n: v.entry for n, v in packages.items()
+            if n in measured.entries and "@" not in n and not v.withdrawn and v.example is not None}
+    needs = {n: recipe_tools(entry) & here.keys() for n, entry in here.items()}
+    run = set().union(*needs.values())
+    programs = run if builders else names & (run | set(PROGRAMS)) & here.keys()
+
+    def cost(name: str) -> tuple[bool, float, str]:
+        return not measured.works(name), sum(map(measured.seconds, measured.with_deps(name))), name
+    chosen = programs | {n for n in names & here.keys() if needs[n]}
+    chosen |= {min((n for n in here if program in needs[n]), key=cost) for program in programs & run}
+    return {system: found for system in OLD_SYSTEMS
+            if (found := sorted(n for n in chosen if system != OLD_COMPILER or n in run or needs[n]))}
+
+
 # ------------------------------------------------------------ pins
 
 
@@ -252,9 +283,17 @@ def plan_change(args: argparse.Namespace) -> int:
             row = rows.setdefault(name, {"why": f"uses {', '.join(used)}" if used else "sample", "systems": []})
             row["systems"].append(system)
     planned = {"entries": rows, "removed": sorted(removed), "whole": whole,
-               "left_out": {s: found for s, found in left_out.items() if found}}
+               "left_out": {s: found for s, found in left_out.items() if found},
+               "old_systems": on_old_systems(names, builders and not names, packages, Measured(status, packages, "linux"))}
     Path(args.out).write_text(json.dumps(planned, indent=2) + "\n", encoding="utf-8")
     print(matrix(wanted, shards))
+    return 0
+
+
+def plan_old(args: argparse.Namespace) -> int:
+    planned = json.loads(Path(args.plan).read_text(encoding="utf-8"))["old_systems"]
+    if planned:
+        print(json.dumps({"include": [{"system": system, "only": ",".join(names)} for system, names in planned.items()]}))
     return 0
 
 
@@ -344,6 +383,9 @@ def report(args: argparse.Namespace) -> int:
         ok = False
         lines += ["", f"**Removed**: {', '.join(planned['removed'])}. A project may have pinned it: a version that should "
                   "not be used any more stays, with `withdrawn = \"<why>\"` in its source.toml."]
+    if planned["old_systems"]:
+        names = sorted(set().union(*planned["old_systems"].values()))
+        lines += ["", f"**Built on old systems too**, each in a job of its own: {', '.join(names)}."]
     lines += not_built(planned["left_out"])
     print("\n".join(lines))
     return 0 if ok else 1
@@ -356,6 +398,9 @@ def main() -> int:
     one.add_argument("--base", required=True)
     one.add_argument("--out", required=True)
     one.set_defaults(run=plan_change)
+    one = commands.add_parser("old")
+    one.add_argument("--plan", required=True)
+    one.set_defaults(run=plan_old)
     one = commands.add_parser("corpus")
     one.add_argument("--libraries", required=True)
     one.add_argument("--systems", required=True)
