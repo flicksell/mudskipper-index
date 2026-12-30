@@ -49,8 +49,8 @@ The example of a library includes its headers and calls it. A library works on a
 
 | System | Build and run | Fail | Not for this system | Not tested yet |
 |---|---:|---|---:|---:|
-| Linux, GNU 13.3.0 | 376 | 0 | 8 | 4 |
-| Windows, MSVC 19.52.37032.0 | 361 | 0 | 23 | 4 |
+| Linux, GNU 13.3.0 | 378 | 0 | 8 | 2 |
+| Windows, MSVC 19.52.37032.0 | 363 | 0 | 23 | 2 |
 | macOS, AppleClang 17.0.0 | 354 | 1: cairo | 12 | 21 |
 <!-- /numbers -->
 
