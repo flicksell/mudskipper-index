@@ -256,7 +256,7 @@ A link to another library is one to its folder: `[zlib](../zlib)`.
 
 ## More about the example
 
-An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` and a `mud.toml` is a CMake project of its own, for a library that is used from CMake. The library is added to it, unless its `mud.toml` names the library with settings of its own, as [the one of pybind11](libraries/pybind11/example/mud.toml) does. `example.toml` beside them says what is out of the ordinary:
+An example may have more files beside `main.cpp`. One with a `CMakeLists.txt` and a `mud.toml` is a CMake project of its own, for a library that is used from CMake. The library is added to it, unless its `mud.toml` names the library with settings of its own, as [the one of pybind11](libraries/pybind11/example/mud.toml) does. An entry that is a program and no library, such as [gperf](libraries/gperf), has such an example too: it finds the program with `find_program`, but not the machine's own, and builds what the program writes. `example.toml` beside them says what is out of the ordinary:
 
 | Key | What it says |
 |---|---|
