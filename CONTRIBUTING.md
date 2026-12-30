@@ -149,6 +149,8 @@ One version of a library waits at a time. A newer release takes the place of the
 
 `mud` reads a version as most libraries mean it: a new first number may break code that uses the library, and so may a new second number while the first is 0. So 12.0.0 is a breaking release after 11.2.0, and 0.72.0 after 0.71.0, but 12.2.1 is none after 12.0.0. A version that is a date, such as `2026.12.8` or `20190702`, says nothing about it and counts as none.
 
+A library that this is wrong for says it in `library.toml`, with a comment that says how it is known: `breaks-at = 2` when the second number breaks too. A release then needs no line of its own.
+
 `mud update` moves nobody across one unless they name the version. mud 0.1.0 does not stop: it takes the newest version there is, and says so when the first number rises.
 
 ### What is not watched
@@ -185,6 +187,7 @@ These are the keys most libraries use in `library.toml`:
 | `targets` | The targets to link, when the library exports several and none is named after it |
 | `subdir` | The folder of its `CMakeLists.txt`, when that is not the top one |
 | `deps` | Libraries of the index it needs and does not ask for with `find_package` |
+| `breaks-at` | Which number of its versions [breaks code](#breaking-releases) when it changes, when that is not the first one that is not 0: `2` for a library whose 5.5 breaks code written for 5.4, `3` for one with three numbers that may break in every release, `0` for one that never does |
 | `systems` | The systems it builds on, when not all three: `systems = ["linux", "macos"]` |
 | `[linux]`, `[windows]`, `[macos]` | Settings for one system |
 
