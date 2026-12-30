@@ -218,6 +218,10 @@ class Together(unittest.TestCase):
         self.assertGreater(len(self.names), 10)
         self.assertNotIn("quill", self.names)
         self.assertEqual(library.together(self.index, "zlib"), ["zlib"])
+        vulkan = library.together(self.index, "volk")
+        self.assertEqual(vulkan[0], "vulkan-headers")
+        self.assertLessEqual({"spirv-headers", "vulkan-loader", "vulkan-validationlayers"}, set(vulkan))
+        self.assertNotIn("vulkan-memory-allocator", vulkan)
 
     def test_one_release_for_all(self):
         release = releases.release_of_all(self.names, self.index, self.known())

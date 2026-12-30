@@ -10,7 +10,7 @@ description, the licence and the categories are there, that the source is pinned
 a number the versions have and not what goes without saying, that library.toml with its newest version
 says at most MAX_LINES lines or why it needs more, that there is an example, that a patch says why it
 is there, and that the links of its notes lead somewhere. That libraries which are released together,
-as the modules of Qt are, are at one version. Also what `mud` refuses in an index that it fetches: a
+as the modules of Qt and the parts of the Vulkan SDK are, are at one version. Also what `mud` refuses in an index that it fetches: a
 symbolic link, a source that is on the machine, a patch that makes a link, and files of more than
 LARGEST bytes. Prints every problem; exits 1 when there is one.
 
