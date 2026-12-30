@@ -1399,11 +1399,6 @@
         "windows": {"result": "pass", "run": "52150518388", "of": "e4b68210bdbb", "seconds": 6.4, "targets": ["meshoptimizer::meshoptimizer"], "disk_gib": [0.0, 0.0]}
       }
     },
-    "meson": {
-      "1.13.1": {
-        "linux": {"result": "pass", "run": "52758967678", "of": "3d2a5d049e32", "seconds": 3.6, "disk_gib": [0.1, 0.0], "tools": ["python3", "sh"]}
-      }
-    },
     "microui": {
       "2024.8.13": {
         "linux": {"result": "pass", "run": "52150500888", "of": "b020d73b113b", "seconds": 1.4, "targets": ["microui::microui"], "disk_gib": [0.0, 0.0]},
