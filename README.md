@@ -49,7 +49,7 @@ The example of a library includes its headers and calls it. A library works on a
 
 | System | Build and run | Fail | Not for this system | Not tested yet |
 |---|---:|---|---:|---:|
-| Linux, GNU 13.3.0 | 380 | 0 | 8 | 1 |
+| Linux, GNU 13.3.0 | 381 | 0 | 8 | 0 |
 | Windows, MSVC 19.52.37032.0 | 365 | 0 | 24 | 0 |
 | macOS, AppleClang 17.0.0 | 354 | 1: cairo | 12 | 22 |
 <!-- /numbers -->
