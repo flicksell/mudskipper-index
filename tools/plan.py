@@ -63,9 +63,8 @@ OLD_SYSTEMS = ("rocky", "debian-old", "ubuntu-2004", "amazon-2")
 # Its compiler is older than those mud supports: enough for a program that a recipe runs, no more.
 OLD_COMPILER = "amazon-2"
 # What does not build on one of them whichever program its recipe gets, and why.
-NOT_THERE = {
-    ("glib", "ubuntu-2004"): "asks for Python's distutils, a package of its own on that system alone",
-}
+DISTUTILS = "asks for Python's distutils, which that system has in a package of its own"
+NOT_THERE = {("cairo", "ubuntu-2004"): DISTUTILS, ("glib", "ubuntu-2004"): DISTUTILS}
 # Programs that a project's own build runs. Those that recipes run are in the `tools` of these.
 PROGRAMS = ("dxc", "shaderc", "spirv-tools")
 
