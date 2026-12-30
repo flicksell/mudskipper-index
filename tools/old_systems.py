@@ -26,6 +26,11 @@ import library
 ROOT = Path(__file__).resolve().parent.parent
 
 
+# A compiler without C++20 gets a project for C++17: `mud new` writes 20.
+CPP17 = ("{ echo 'int main() {}' | c++ -std=c++20 -fsyntax-only -x c++ - 2> /dev/null || "
+         "sed -i -e '/^cpp = /d' -e 's/^\\[package\\]$/&\\ncpp = 17/' mud.toml; }")
+
+
 def recipe_tools(entry: dict) -> set[str]:
     """The programs that the recipe of an entry runs on Linux."""
     here = entry.get("linux", {})
@@ -39,6 +44,7 @@ def script(mud: str, name: str, version: library.Version, project: Path) -> str:
     lines = ["cd \"$(mktemp -d)\"", f"cp -R /projects/{name}/. ."]
     if not (project / "mud.toml").exists():
         lines.append(f"{mud} init --name {corpus.safe_package_name(name)}")
+    lines.append(CPP17)
     if not corpus.lists_newest(project, version, name):
         wanted = [name, *library.example_settings(version.example).get("deps", [])]
         lines.append(f"{mud} add {shlex.join(wanted)}")
@@ -88,6 +94,9 @@ def main() -> int:
             self.run("cat /etc/os-release | head -4; cc --version | head -1; python3 --version; meson --version")
             for mud in names:
                 for name in args.only.split(","):
+                    for manager, needed in packages[name].about.get("install-first", {}).items():
+                        if manager in lines[-1]:
+                            self.run(f"sudo {manager} install {needed}", root=True)
                     taken = sorted(recipe_tools(packages[name].entry) & packages.keys())
                     self.step(f"mud {mud}: {name}" + (f" with {', '.join(taken)}" if taken else ""),
                               script(f"/muds/{mud}/mud", name, packages[name], projects / name),
