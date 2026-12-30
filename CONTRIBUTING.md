@@ -139,7 +139,7 @@ To take one, make a branch from the one in the list, change what the build says 
 - **From the line the index is on**, the versions with the same first number, unless it is the library's latest release.
 - **For an archive**, the same address with the new version in it. The release waits until the archive is there. When no repository is known whose tags hold the version, the server is asked which files lie beside the archive: next to `readline-8.3.tar.gz` that is `readline-8.4.tar.gz`.
 - **For a tag that is a date**, what the index makes of it: `jan2027` is 2027.1.
-- **For libraries that are released together**, a version that each of them has. The modules of Qt fit together at one version only, so one branch, `update/qt-<version>`, adds it to all of them, and the check refuses a change that moves some of them alone.
+- **For libraries that are released together**, a version that each of them has. The modules of Qt fit together at one version only, so one branch, `update/qt-<version>`, adds it to all of them, and the check refuses a change that moves some of them alone. So do the libraries whose tag is one of the Vulkan SDK, `vulkan-sdk-<version>`, on `update/vulkan-headers-<version>`.
 
 One version of a library waits at a time. A newer release takes the place of the one before, whose branch is deleted, unless somebody has pushed to it. A branch that is merged is deleted too. A run takes on at most five releases, those that have been out the longest first.
 
