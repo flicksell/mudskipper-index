@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,7 @@ class Tree(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
+        self.write("FORMAT", "1\n")
         for name in "abc":
             self.write(f"libraries/{name}/library.toml", COMMON.format(name))
             self.write(f"libraries/{name}/versions/1.2.3/source.toml", SOURCE.format("1.2.3", ZEROS))
@@ -144,6 +146,16 @@ class Check(Tree):
     def test_an_index_with_nothing_wrong(self):
         self.assertEqual(check.problems(self.root), [])
 
+    def test_libraries_that_are_released_together(self):
+        for name, version in (("qt", "6.1"), ("qtsvg", "6.1"), ("other", "1.0")):
+            address = f"https://github.com/{'qt' if name != 'other' else 'o'}/{name}"
+            self.write(f"libraries/{name}/library.toml", re.sub(r'git = ".*"', f'git = "{address}"', COMMON.format(name)))
+            self.write(f"libraries/{name}/versions/{version}/source.toml", SOURCE.format(version, ONES))
+            self.write(f"libraries/{name}/example/main.cpp", "int main() {}\n")
+        self.assertEqual(check.apart(self.root), [])
+        self.write("libraries/qtsvg/versions/6.2/source.toml", SOURCE.format("6.2", ONES))
+        self.refuses("libraries/qt: its newest version is 6.1, but qtsvg at 6.2: they are released together")
+
     def test_what_a_library_says(self):
         good = COMMON.format("a")
         for text, expect in (
@@ -154,7 +166,7 @@ class Check(Tree):
             (good.replace("A library", "A" * 96), "longer than 95"),
             (good.replace('"A library"', '"""\nA library\n"""'), "not one line"),
             (good + "x\n", "libraries/a/library.toml: "),
-            (good + "x = [\n" + "  1,\n" * 40 + "]\n", "49 lines with its newest version, more than 40"),
+            (good + "deps = [\n" + "  'b',\n" * 40 + "]\n", "49 lines with its newest version, more than 40"),
             ("# Long because: it is not\n" + good, "need no"),
             (good + "breaks-at = 4\n", "none of its versions has more than 3"),
             (good + "breaks-at = 1\n", "is what mud takes for these versions without it"),
@@ -164,13 +176,42 @@ class Check(Tree):
             with self.subTest(expect):
                 self.write("libraries/a/library.toml", text)
                 self.refuses(expect)
-        self.write("libraries/a/library.toml", "# Long because: of its files\n" + good + "x = [\n" + "  1,\n" * 40 + "]\n")
+        self.write("libraries/a/library.toml", "# Long because: of its files\n" + good + "deps = [\n" + "  'b',\n" * 40 + "]\n")
         self.assertEqual(check.problems(self.root), [])
         self.write("libraries/a/library.toml", good + "breaks-at = 2\n")
         self.assertEqual(check.problems(self.root), [])
         read = library.load_library(self.root / "libraries/a")
         self.assertEqual(read.breaks_at, 2)
         self.assertNotIn("breaks-at", read.newest.entry)
+
+    def test_a_key_that_mud_does_not_know(self):
+        good, own = COMMON.format("a"), SOURCE.format("1.2.3", ZEROS)
+        for text, key in (
+            ("optoins = {}\n", "optoins"),
+            ("[windows]\nsystems = []\n", "windows.systems"),
+            ("[freebsd]\nsubdir = 'x'\n", "freebsd"),
+            ("[sources]\nfile = []\n", "sources.file"),
+            ("[sources.linux]\ninclude = []\n", "sources.linux.include"),
+            ("[sources.libraries.part]\nlibs = []\n", "sources.libraries.part.libs"),
+            ("[linux.commands]\nstep = []\n", "linux.commands.step"),
+            ("[vendor.x]\ntag = 'v1'\n", "vendor.x.tag"),
+            ("install-first = { port = 'x' }\n", "install-first.port"),
+        ):
+            for file, before in (("library.toml", good), ("versions/1.2.3/source.toml", own)):
+                with self.subTest(key, file=file):
+                    self.write(f"libraries/a/{file}", before + text)
+                    self.refuses(f"libraries/a/{file}: unknown key `{key}`")
+                    self.write(f"libraries/a/{file}", before)
+        # Names of the library's own are no keys.
+        self.write("libraries/a/library.toml", good + "[options]\nANY = 1\n[aliases]\nany = 'a::a'\n[linux.options]\n"
+                   "OTHER = { unset = true }\n[find-variables]\nX = 1\n[sources.libraries.any]\nfiles = []\n")
+        self.assertEqual(check.problems(self.root), [])
+
+    def test_the_number_of_the_format(self):
+        for text in ("2\n", "one\n", "1", ""):
+            with self.subTest(text):
+                self.write("FORMAT", text)
+                self.refuses("FORMAT: must hold 1, the number of the index's format")
 
     def test_what_a_version_says(self):
         good = SOURCE.format("1.2.3", ZEROS)
@@ -368,6 +409,26 @@ class New(Tree):
             self.make("https://example.org/a", "2.0")
 
 
+class Modules(unittest.TestCase):
+    ENTRIES = [
+        {"name": "glew", "unresolved_requires": ["lib/pkgconfig/glew.pc requires glu"]},
+        {"name": "grpc", "unresolved_requires": ["lib/pkgconfig/grpc++.pc requires openssl", "lib/pkgconfig/grpc.pc requires openssl"]},
+        {"name": "zlib", "unresolved_requires": []},
+    ]
+
+    def test_a_module_that_is_not_there(self):
+        self.assertEqual(corpus.missing_modules(self.ENTRIES, "grpc"),
+                         ["grpc++.pc, grpc.pc require `openssl`, a pkg-config module that nothing in the build has"])
+        # That of another library is its own row's.
+        self.assertEqual(corpus.missing_modules(self.ENTRIES, "zlib"), [])
+
+    def test_it_is_a_failure(self):
+        text, good = plan.result_cell({"result": "fail", "failed_stage": corpus.PC_STAGE, "seconds": 1,
+                                       "error_line": corpus.missing_modules(self.ENTRIES, "glew")[0]})
+        self.assertFalse(good)
+        self.assertTrue(text.startswith("**builds and runs, but glew.pc requires `glu`"))
+
+
 class Plan(Tree):
     def setUp(self):
         super().setUp()
@@ -452,18 +513,58 @@ class Plan(Tree):
         self.write("libraries/stb/example/main.cpp", "")
         with mock.patch.object(plan, "MOST_CHANGED", 0):
             found = self.after(self.plan_of)
-        self.assertEqual((found["whole"], list(found["entries"])), (1, ["stb"]))
+        self.assertEqual((found["whole"], list(found["entries"])), (["stb"], ["stb"]))
 
     def test_dependents(self):
         def measured():
             return plan.Measured(self.status, corpus.load_packages(self.root), "linux")
-        self.assertEqual(measured().dependents({"a"}), (["b"], []))
-        self.assertEqual(measured().dependents({"c"}), ([], []))
-        self.status["libraries"]["b"]["1.2.3"]["linux"]["seconds"] = plan.DEPENDENTS_SECONDS + 1
-        self.assertEqual(measured().dependents({"a"}), ([], ["b"]))
-        # One that failed before says nothing about the change.
-        self.status["libraries"]["b"]["1.2.3"]["linux"]["result"] = "fail"
-        self.assertEqual(measured().dependents({"a"}), ([], []))
+        self.assertEqual(measured().dependents({"a"}), (["b"], {}))
+        self.assertEqual(measured().dependents({"c"}), ([], {}))
+        b = self.status["libraries"]["b"]["1.2.3"]
+        b["linux"]["seconds"] = plan.DEPENDENTS_SECONDS + 1
+        self.assertEqual(measured().dependents({"a"}), ([], {"b": plan.LONG}))
+        # One that failed before says nothing about the change, but the result has to name it. What it
+        # needs is what it needed elsewhere.
+        b["linux"] = {"result": "fail", "reason": "no `x`", "seconds": 1}
+        self.assertEqual(measured().dependents({"a"}), ([], {"b": "failed there last time: no `x`"}))
+        del b["linux"]
+        self.assertEqual(measured().dependents({"a"}), ([], {"b": plan.NEVER}))
+        self.write("libraries/b/versions/1.0/source.toml", SOURCE.format("1.0", ONES) + 'deps = ["a"]\n')
+        self.write("libraries/b/versions/0.9/source.toml", SOURCE.format("0.9", ONES) + 'deps = ["a"]\nwithdrawn = "x"\n')
+        self.assertEqual(measured().dependents({"a"})[1], {"b": plan.NEVER, "b@1.0": plan.OLDER})
+
+    def report_of(self, planned, results=()):
+        folder = self.root / "results"
+        for system in plan.SYSTEMS:
+            self.write(f"results/results-{system}-1/results.json", json.dumps({"libraries": [
+                {"name": name, "result": "pass", "seconds": 1} for name in results]}))
+        self.write("plan.json", json.dumps(planned))
+        with mock.patch("builtins.print") as said:
+            code = plan.report(argparse.Namespace(plan=self.root / "plan.json", results=folder))
+        return code, said.call_args.args[0]
+
+    def test_the_result_names_what_was_not_built(self):
+        for system in ("windows", "macos"):
+            self.status["libraries"]["b"]["1.2.3"][system] = {"result": "fail", "reason": "a | b", "seconds": 1}
+        self.write("measured/results.json", json.dumps(self.status))
+        self.commit()
+        self.write("libraries/a/versions/1.2.3/source.toml", SOURCE.format("1.2.3", ONES))
+        code, text = self.report_of(self.after(self.plan_of), ("a", "b"))
+        self.assertEqual(code, 0)
+        self.assertIn("| b | uses a | - | builds and runs, 1 s | not built | not built |", text)
+        self.assertIn("| b | macOS | failed there last time: a \\| b |", text)
+        self.assertNotIn("| b | Linux |", text)
+
+    def test_what_a_change_is_to_is_built_whatever_happened_before(self):
+        for system in plan.SYSTEMS:
+            self.status["libraries"]["b"]["1.2.3"][system] = {"result": "fail", "seconds": 1}
+        self.write("measured/results.json", json.dumps(self.status))
+        self.commit()
+        self.write("libraries/b/versions/1.2.3/source.toml", SOURCE.format("1.2.3", ONES))
+        found = self.after(self.plan_of)
+        self.assertEqual(found["entries"]["b"]["systems"], list(plan.SYSTEMS))
+        # Without a result it is not green.
+        self.assertEqual(self.report_of(found)[0], 1)
 
     def test_the_jobs(self):
         rows = json.loads(plan.matrix({"linux": ["a", "b", "c"], "macos": []}, {"linux": 2, "macos": 1}))["include"]
