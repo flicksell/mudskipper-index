@@ -32,6 +32,8 @@ LLVM_TARGETS_TO_BUILD = "None"
 HLSL_BUILD_DXILCONV = false
 LLVM_BUILD_TOOLS = false
 LLVM_INSTALL_TOOLCHAIN_ONLY = true
-# Its version is that of the release, and its sources stay as they are.
-HLSL_DISABLE_SOURCE_GENERATION = true
+# Its version is that of the release, and its sources stay as they are. The first would switch on
+# link-time optimization too, with which GCC makes a dxc that crashes.
 HLSL_OFFICIAL_BUILD = true
+LLVM_ENABLE_LTO = false
+HLSL_DISABLE_SOURCE_GENERATION = true
