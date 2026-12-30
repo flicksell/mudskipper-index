@@ -66,6 +66,7 @@ dr_libs 2026.11.27 include=dr_flac.h,dr_mp3.h,dr_wav.h
 draco 1.5.9 pc=draco include=draco
 drogon 1.9.14 include=drogon
 duktape 2.7.0 include=duk_config.h,duktape.h
+dxc 1.10.2611 include=clang-c,dxc
 eabase 2.9.12 include=EABase
 earcut 3.2.5 include=mapbox
 eastl 3.27.1 include=EASTL
