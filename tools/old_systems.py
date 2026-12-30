@@ -94,8 +94,10 @@ def main() -> int:
             self.run("cat /etc/os-release | head -4; cc --version | head -1; python3 --version; meson --version")
             for mud in names:
                 for name in args.only.split(","):
-                    for manager, needed in packages[name].about.get("install-first", {}).items():
-                        if manager in lines[-1]:
+                    first = packages[name].about.get("install-first", {})
+                    for manager in ("apt", "dnf", "yum"):  # yum's packages have the names of dnf's
+                        needed = first.get("dnf" if manager == "yum" else manager)
+                        if needed and f"{manager} " in lines[-1]:
                             self.run(f"sudo {manager} install {needed}", root=True)
                     taken = sorted(recipe_tools(packages[name].entry) & packages.keys())
                     self.step(f"mud {mud}: {name}" + (f" with {', '.join(taken)}" if taken else ""),

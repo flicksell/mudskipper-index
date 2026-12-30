@@ -62,6 +62,10 @@ BUILDERS = ("MUD_REF", "tools/corpus.py", "tools/library.py", "tools/plan.py", "
 OLD_SYSTEMS = ("rocky", "debian-old", "ubuntu-2004", "amazon-2")
 # Its compiler is older than those mud supports: enough for a program that a recipe runs, no more.
 OLD_COMPILER = "amazon-2"
+# What does not build on one of them whichever program its recipe gets, and why.
+NOT_THERE = {
+    ("glib", "ubuntu-2004"): "asks for Python's distutils, a package of its own on that system alone",
+}
 # Programs that a project's own build runs. Those that recipes run are in the `tools` of these.
 PROGRAMS = ("dxc", "shaderc", "spirv-tools")
 
@@ -195,7 +199,8 @@ def on_old_systems(names: set[str], builders: bool, packages: dict[str, library.
     chosen = programs | {n for n in names & here.keys() if needs[n]}
     chosen |= {min((n for n in here if program in needs[n]), key=cost) for program in programs & run}
     return {system: found for system in OLD_SYSTEMS
-            if (found := sorted(n for n in chosen if system != OLD_COMPILER or n in run or needs[n]))}
+            if (found := sorted(n for n in chosen if (n, system) not in NOT_THERE
+                                and (system != OLD_COMPILER or n in run or needs[n])))}
 
 
 # ------------------------------------------------------------ pins
