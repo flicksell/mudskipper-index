@@ -566,6 +566,31 @@ class Plan(Tree):
         # Without a result it is not green.
         self.assertEqual(self.report_of(found)[0], 1)
 
+    def test_a_program_is_built_on_old_systems_with_what_needs_it(self):
+        self.write("libraries/b/library.toml", COMMON.format("b") + 'build = "meson"\n')
+        self.write("libraries/c/library.toml", COMMON.format("c") + 'build = "autotools"\n[commands]\ntools = ["a", "sh"]\n')
+        for name in ("meson", "dxc"):
+            self.write(f"libraries/{name}/library.toml", COMMON.format(name))
+            self.write(f"libraries/{name}/versions/1/source.toml", SOURCE.format("1", ZEROS))
+            self.write(f"libraries/{name}/example/main.cpp", "")
+        self.commit()
+
+        def old(name):
+            self.write(f"libraries/{name}/example/main.cpp", f"int main() {{}} // {len(list(self.root.rglob('*')))} {name}\n")
+            return self.after(self.plan_of)["old_systems"]
+
+        everywhere = list(plan.OLD_SYSTEMS)
+        self.assertEqual(old("meson"), {system: ["b", "meson"] for system in everywhere})
+        self.assertEqual(old("a"), {system: ["a", "c"] for system in everywhere})
+        self.assertEqual(old("c"), {system: ["c"] for system in everywhere})
+        self.assertEqual(old("dxc"), {system: ["dxc"] for system in everywhere if system != plan.OLD_COMPILER})
+        # A change to the check itself.
+        self.write("tools/corpus.py", "# other\n")
+        self.assertEqual(self.after(self.plan_of)["old_systems"]["rocky"], ["a", "b", "c", "meson"])
+        # And one to none of them.
+        self.write("libraries/a/notes.md", "A note.\n")
+        self.assertEqual(self.after(self.plan_of)["old_systems"], {})
+
     def test_the_jobs(self):
         rows = json.loads(plan.matrix({"linux": ["a", "b", "c"], "macos": []}, {"linux": 2, "macos": 1}))["include"]
         self.assertEqual([row["system"] for row in rows], ["linux"])

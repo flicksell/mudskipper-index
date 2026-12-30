@@ -1,7 +1,7 @@
 name: Build
 
 # Builds the versions a pull request changes, and the libraries that depend on them, on the three
-# systems.
+# systems. Programs that a build runs, and libraries that need one, are built on old Linux systems too.
 # Safe for pull requests from forks: a token that only reads, no secrets, and nothing from the
 # pull request put into a script's text (tests/test_workflows.py checks it).
 on:
@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      old: ${{ steps.plan.outputs.old }}
     steps:
       # The merge of the pull request into its base, as the builds see it.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -38,6 +39,8 @@ jobs:
         run: |
           matrix="$(python3 tools/plan.py change --base "${BASE:-$(git merge-base origin/main HEAD)}" --out plan.json)"
           echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+          old="$(python3 tools/plan.py old --plan plan.json)"
+          echo "old=${old}" >> "${GITHUB_OUTPUT}"
           cat plan.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -58,6 +61,37 @@ jobs:
       os: ${{ matrix.os }}
       container: ${{ matrix.container }}
       jobs: ${{ toJSON(matrix.jobs) }}
+
+  # What an installed mud makes of the change: CONTRIBUTING.md, "What the checks do".
+  old:
+    name: Old systems, ${{ matrix.system }}
+    needs: plan
+    if: needs.plan.outputs.old != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.old) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Get mud, and its containers
+        run: tools/muds.sh muds
+
+      - name: Build them
+        env:
+          ONLY: ${{ matrix.only }}
+          SYSTEM: ${{ matrix.system }}
+        run: python3 tools/old_systems.py --mudskipper mudskipper --muds muds --only "${ONLY}" --out transcripts "${SYSTEM}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: old-${{ matrix.system }}
+          path: transcripts
+          if-no-files-found: ignore
 
   report:
     name: Result
