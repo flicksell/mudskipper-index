@@ -313,6 +313,7 @@ sdl3_image 3.4.10 pc=sdl3-image include=SDL3_image
 sdl3_mixer 3.2.6 pc=sdl3-mixer include=SDL3_mixer
 sdl3_net 3.2.0 pc=sdl3-net include=SDL3_net
 sfml 3.1.0 pc=sheenbidi include=SFML,SheenBidi
+shaderc 2026.5 include=shaderc
 simdjson 5.4.1 pc=simdjson include=simdjson.h
 simdutf 9.6.0 pc=simdutf include=simdutf,simdutf.h,simdutf_c.h
 simpleini 4.28 include=SimpleIni.h

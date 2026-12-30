@@ -45,13 +45,13 @@ A library whose own CMake build works needs no more, and another version of it i
 The example of a library includes its headers and calls it. A library works on a system when `mud` builds it from source there, together with its dependencies, and the example links and exits with 0. Linux builds run in a bare Ubuntu image, so that a library cannot quietly use one the machine has. The compiler of each system is in the table.
 
 <!-- numbers: written by tools/measured.py -->
-388 libraries and 8 older versions. The newest version of each, measured between 2026-12-21 and 2026-12-30:
+389 libraries and 8 older versions. The newest version of each, measured between 2026-12-21 and 2026-12-30:
 
 | System | Build and run | Fail | Not for this system | Not tested yet |
 |---|---:|---|---:|---:|
-| Linux, GNU 13.3.0 | 378 | 0 | 8 | 2 |
-| Windows, MSVC 19.52.37032.0 | 363 | 0 | 23 | 2 |
-| macOS, AppleClang 17.0.0 | 354 | 1: cairo | 12 | 21 |
+| Linux, GNU 13.3.0 | 380 | 0 | 8 | 1 |
+| Windows, MSVC 19.52.37032.0 | 365 | 0 | 24 | 0 |
+| macOS, AppleClang 17.0.0 | 354 | 1: cairo | 12 | 22 |
 <!-- /numbers -->
 
 A pull request that changes a library builds it, and the libraries that depend on it, on all three systems. When it is merged, the same is built again and what came of it is written into [measured/results.json](measured/results.json): the newest result of each version on each system, with the run it comes from, the compiler, the time and the disk space it took.
