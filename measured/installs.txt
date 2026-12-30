@@ -106,6 +106,7 @@ glog 0.7.1 include=glog
 glslang 16.7.0 include=glslang
 gmp 6.3.0 pc=gmp,gmpxx include=gmp.h,gmpxx.h
 googletest 1.18.0 pc=gmock,gmock_main,gtest,gtest_main include=gmock,gtest
+gperf 3.3
 grpc 1.86.1 pc=gpr,grpc,grpc++,grpc++_unsecure,grpc_unsecure include=grpc,grpc++,grpcpp,openssl
 handmade-math 2.0.0 include=HandmadeMath.h
 harfbuzz 15.2.0 pc=harfbuzz,harfbuzz-gpu,harfbuzz-raster,harfbuzz-subset,harfbuzz-vector include=harfbuzz
@@ -201,6 +202,7 @@ mariadb-connector-c 3.4.12 pc=libmariadb include=mariadb
 mbedtls 4.3.0 pc=mbedcrypto,mbedtls,mbedx509,tfpsacrypto include=mbedtls,psa,tf-psa-crypto
 md4c 0.6.0 pc=md4c,md4c-html include=md4c-html.h,md4c.h
 meshoptimizer 1.3 include=meshoptimizer.h
+meson 1.13.1
 microui 2024.8.13 include=microui.h
 mikktspace 2020.3.25 include=mikktspace.h
 mimalloc 3.7.2 pc=mimalloc include=mimalloc-3.7
