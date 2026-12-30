@@ -45,7 +45,7 @@ A library whose own CMake build works needs no more, and another version of it i
 The example of a library includes its headers and calls it. A library works on a system when `mud` builds it from source there, together with its dependencies, and the example links and exits with 0. Linux builds run in a bare Ubuntu image, so that a library cannot quietly use one the machine has. The compiler of each system is in the table.
 
 <!-- numbers: written by tools/measured.py -->
-382 libraries and 8 older versions. The newest version of each, measured between 2026-12-21 and 2026-12-29:
+382 libraries and 8 older versions. The newest version of each, measured between 2026-12-21 and 2026-12-30:
 
 | System | Build and run | Fail | Not for this system | Not tested yet |
 |---|---:|---|---:|---:|
