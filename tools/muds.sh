@@ -6,8 +6,8 @@ set -euo pipefail
 
 home=https://github.com/flicksell/mudskipper
 ref="$(tr -d '\r\n' < MUD_REF)"
-newest="$(curl -fsS -o /dev/null -w '%{redirect_url}' "$home/releases/latest")"
-newest="${newest##*/}"
+# GitHub's own releases/latest leaves pre-releases out, so mud's repository names its newest release.
+newest="$(curl -fsSL https://raw.githubusercontent.com/flicksell/mudskipper/main/.github/release/newest.txt)"
 [[ "$newest" == v* ]] || { echo "error: no newest release of mud: '$newest'" >&2; exit 1; }
 
 git init --quiet mudskipper
