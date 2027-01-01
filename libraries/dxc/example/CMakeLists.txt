@@ -1,5 +1,5 @@
-# dxc compiles a shader for Direct3D and for Vulkan during the build, and the program asks the library
-# for its version.
+# dxc compiles a shader for Direct3D and for Vulkan during the build, and the program does the same with
+# the library while it runs.
 cmake_minimum_required(VERSION 3.20)
 project(corpus-dxc LANGUAGES CXX)
 
