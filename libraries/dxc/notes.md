@@ -17,12 +17,12 @@ target_include_directories(bin_game PRIVATE "${CMAKE_BINARY_DIR}")
 
 `#include "shaders/mesh.ps.h"` then gives an array `mesh_ps` with the DXIL. With `-spirv` it is SPIR-V, for Vulkan.
 
-**While the program runs,** for hot reload say, load `libdxcompiler.so` or `libdxcompiler.dylib` by its name and ask it for `DxcCreateInstance`: `mud run` and `mud test` find it. `<dxc/dxcapi.h>` is there without more. To link the library, set `targets = ["dxc::dxc-api", "dxc::dxcompiler"]`.
+**While the program runs,** for hot reload say, load `dxcompiler.dll`, `libdxcompiler.so` or `libdxcompiler.dylib` by its name and ask it for `DxcCreateInstance`: `mud run` and `mud test` find it. `<dxc/dxcapi.h>` is there without more; on Windows include `<windows.h>` before it. To link the library, set `targets = ["dxc::dxc-api", "dxc::dxcompiler"]`.
 
 ## Platforms
 
-On Windows `mud` leaves it out: its build needs the DIA SDK that comes with Visual Studio, which `mud` does not let a library use yet. Use the `dxc.exe` of the Windows SDK there, or one of its [releases](https://github.com/microsoft/DirectXShaderCompiler/releases), which `find_program` finds in a folder you give it.
+On Windows it needs `mud` 0.1.2 or newer. It uses the DIA SDK, which Visual Studio installs with its C++ tools, and Python, which you install yourself. `mud` puts `dxcompiler.dll` beside your program; ship it with the program.
 
 ## Warnings
 
-- **The first build takes about 20 minutes** on a machine with 4 processors.
+- **The first build takes about 20 minutes** on a machine with 4 processors, and about 30 on Windows.
