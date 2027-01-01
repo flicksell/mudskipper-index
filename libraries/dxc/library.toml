@@ -7,8 +7,8 @@ documentation = "https://github.com/microsoft/DirectXShaderCompiler/wiki"
 git = "https://github.com/microsoft/DirectXShaderCompiler"
 repositories = ["https://github.com/Microsoft/DirectXShaderCompiler"]
 
-# On Windows it needs the DIA SDK of Visual Studio, which mud 0.1.1 and older take for a library of the machine.
-systems = ["linux", "macos", "windows"]
+# Not on Windows: it needs the DIA SDK of Visual Studio, which mud takes for a library of the machine.
+systems = ["linux", "macos"]
 # Copies at the commits it is made for, which stay inside its shared library.
 submodules = ["external/SPIRV-Headers", "external/SPIRV-Tools", "external/DirectX-Headers"]
 # The headers. A program loads dxcompiler when it needs it, or links dxc::dxcompiler.
