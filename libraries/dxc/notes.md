@@ -25,4 +25,4 @@ On Windows it needs `mud` 0.1.2 or newer. It uses the DIA SDK, which Visual Stud
 
 ## Warnings
 
-- **The first build takes about 20 minutes** on a machine with 4 processors.
+- **The first build takes about 20 minutes** on a machine with 4 processors, and about 30 on Windows.
